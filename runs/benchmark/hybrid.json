@@ -1,0 +1,60 @@
+{
+ "A DevKit finds, laptop names": {
+  "class": 66.5,
+  "per_class": {
+   "Cardboard": 64,
+   "Fabrics": 47,
+   "Glass": 94,
+   "Metal": 68,
+   "Other": 36,
+   "Plastic": 75,
+   "Wood": 20
+  },
+  "litter": 75.6,
+  "false_alarms_per_100m2": 11.6,
+  "settings": {
+   "threshold": 0.85,
+   "crop_factor": 1.0,
+   "bg_reject": 0.4,
+   "mode": "classifier"
+  }
+ },
+ "B ESP32-S3 finds, laptop names": {
+  "class": 65.1,
+  "per_class": {
+   "Cardboard": 53,
+   "Fabrics": 43,
+   "Glass": 95,
+   "Metal": 58,
+   "Other": 37,
+   "Plastic": 72,
+   "Wood": 61
+  },
+  "litter": 75.6,
+  "false_alarms_per_100m2": 16.8,
+  "settings": {
+   "threshold": 0.7,
+   "crop_factor": 1.0,
+   "bg_reject": 0.4,
+   "mode": "product"
+  }
+ },
+ "C laptop YOLO finds, ConvNeXt names": {
+  "two_models": {
+   "class": 78.1,
+   "litter": 86.0,
+   "settings": [
+    0.35,
+    0.4,
+    "yolo"
+   ]
+  },
+  "yolo_alone": {
+   "class": 78.0,
+   "litter": 85.8,
+   "settings": [
+    0.35
+   ]
+  }
+ }
+}

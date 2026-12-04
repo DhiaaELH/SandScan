@@ -1,0 +1,356 @@
+[
+ {
+  "board": "ESP32 DevKit V1",
+  "price": "$4-6",
+  "model": "devkit_mnv4s050_96_stem16_kd",
+  "kind": "fomo",
+  "mmacs": 7.01,
+  "time": "~373 ms",
+  "time_ms": 373.1,
+  "memory": {
+   "arena_kb": 94.6,
+   "where": "internal RAM"
+  },
+  "litter_f1": 72.6,
+  "class_f1": 42.5,
+  "count_err": 0.68,
+  "fa_100m2": 29.1,
+  "m2_per_s": 5.3,
+  "energy_mj_per_m2": 47.6
+ },
+ {
+  "board": "ESP32-CAM",
+  "price": "$6-10",
+  "model": "devkit_mnv4s050_96_stem16_kd",
+  "kind": "fomo",
+  "mmacs": 7.01,
+  "time": "~373 ms",
+  "time_ms": 373.1,
+  "memory": {
+   "arena_kb": 94.6,
+   "where": "internal RAM"
+  },
+  "litter_f1": 72.6,
+  "class_f1": 42.5,
+  "count_err": 0.68,
+  "fa_100m2": 29.1,
+  "m2_per_s": 5.3,
+  "energy_mj_per_m2": 66.6
+ },
+ {
+  "board": "ESP32-S3 cam board",
+  "price": "$10-15",
+  "model": "devkit_mnv4s050_96_stem16_kd",
+  "kind": "fomo",
+  "mmacs": 7.01,
+  "time": "~53 ms",
+  "time_ms": 52.7,
+  "memory": {
+   "arena_kb": 94.7,
+   "where": "internal RAM"
+  },
+  "litter_f1": 72.6,
+  "class_f1": 42.5,
+  "count_err": 0.68,
+  "fa_100m2": 29.1,
+  "m2_per_s": 37.2,
+  "energy_mj_per_m2": 8.1
+ },
+ {
+  "board": "Raspberry Pi Zero 2 W",
+  "price": "$15 (+cam)",
+  "model": "devkit_mnv4s050_96_stem16_kd",
+  "kind": "fomo",
+  "mmacs": 7.01,
+  "time": "~6 ms",
+  "time_ms": 6.2,
+  "memory": null,
+  "litter_f1": 72.6,
+  "class_f1": 42.5,
+  "count_err": 0.68,
+  "fa_100m2": 29.1,
+  "m2_per_s": 317.7,
+  "energy_mj_per_m2": 6.3
+ },
+ {
+  "board": "ESP32-CAM",
+  "price": "$6-10",
+  "model": "cam_mnv4s_96_kd",
+  "kind": "fomo",
+  "mmacs": 24.42,
+  "time": "~2598-5197 ms (PSRAM)",
+  "time_ms": 3897.4,
+  "memory": {
+   "arena_kb": 182.5,
+   "where": "external PSRAM (slower)"
+  },
+  "litter_f1": 75.3,
+  "class_f1": 53.7,
+  "count_err": 0.6,
+  "fa_100m2": 20.0,
+  "m2_per_s": 0.5,
+  "energy_mj_per_m2": 696.0
+ },
+ {
+  "board": "ESP32-S3 cam board",
+  "price": "$10-15",
+  "model": "cam_mnv4s_96_kd",
+  "kind": "fomo",
+  "mmacs": 24.42,
+  "time": "~184 ms",
+  "time_ms": 183.6,
+  "memory": {
+   "arena_kb": 182.6,
+   "where": "internal RAM"
+  },
+  "litter_f1": 75.3,
+  "class_f1": 53.7,
+  "count_err": 0.6,
+  "fa_100m2": 20.0,
+  "m2_per_s": 10.7,
+  "energy_mj_per_m2": 28.1
+ },
+ {
+  "board": "Raspberry Pi Zero 2 W",
+  "price": "$15 (+cam)",
+  "model": "cam_mnv4s_96_kd",
+  "kind": "fomo",
+  "mmacs": 24.42,
+  "time": "~9 ms",
+  "time_ms": 9.1,
+  "memory": null,
+  "litter_f1": 75.3,
+  "class_f1": 53.7,
+  "count_err": 0.6,
+  "fa_100m2": 20.0,
+  "m2_per_s": 216.1,
+  "energy_mj_per_m2": 9.3
+ },
+ {
+  "board": "ESP32-S3 cam board",
+  "price": "$10-15",
+  "model": "s3_mnv4s_128_kd",
+  "kind": "fomo",
+  "mmacs": 43.42,
+  "time": "~653-1306 ms (PSRAM)",
+  "time_ms": 979.4,
+  "memory": {
+   "arena_kb": 296.6,
+   "where": "external PSRAM (slower)"
+  },
+  "litter_f1": 78.3,
+  "class_f1": 58.4,
+  "count_err": 0.6,
+  "fa_100m2": 16.2,
+  "m2_per_s": 2.0,
+  "energy_mj_per_m2": 149.9
+ },
+ {
+  "board": "Raspberry Pi Zero 2 W",
+  "price": "$15 (+cam)",
+  "model": "s3_mnv4s_128_kd",
+  "kind": "fomo",
+  "mmacs": 43.42,
+  "time": "~12 ms",
+  "time_ms": 12.2,
+  "memory": null,
+  "litter_f1": 78.3,
+  "class_f1": 58.4,
+  "count_err": 0.6,
+  "fa_100m2": 16.2,
+  "m2_per_s": 160.2,
+  "energy_mj_per_m2": 12.5
+ },
+ {
+  "board": "ESP32 DevKit V1",
+  "price": "$4-6",
+  "model": "devkit_mnv4s050_96_stem16_cut3_kd",
+  "kind": "cls",
+  "mmacs": 6.64,
+  "time": "~353 ms",
+  "time_ms": 353.3,
+  "memory": {
+   "arena_kb": 95.4,
+   "where": "internal RAM"
+  },
+  "accuracy": 79.7,
+  "macro_f1": 70.3,
+  "crops_per_s": 2.8,
+  "energy_mj": 88.31
+ },
+ {
+  "board": "ESP32-CAM",
+  "price": "$6-10",
+  "model": "devkit_mnv4s050_96_stem16_cut3_kd",
+  "kind": "cls",
+  "mmacs": 6.64,
+  "time": "~353 ms",
+  "time_ms": 353.3,
+  "memory": {
+   "arena_kb": 95.4,
+   "where": "internal RAM"
+  },
+  "accuracy": 79.7,
+  "macro_f1": 70.3,
+  "crops_per_s": 2.8,
+  "energy_mj": 123.64
+ },
+ {
+  "board": "ESP32-S3 cam board",
+  "price": "$10-15",
+  "model": "devkit_mnv4s050_96_stem16_cut3_kd",
+  "kind": "cls",
+  "mmacs": 6.64,
+  "time": "~50 ms",
+  "time_ms": 49.9,
+  "memory": {
+   "arena_kb": 95.5,
+   "where": "internal RAM"
+  },
+  "accuracy": 79.7,
+  "macro_f1": 70.3,
+  "crops_per_s": 20.0,
+  "energy_mj": 14.98
+ },
+ {
+  "board": "Raspberry Pi Zero 2 W",
+  "price": "$15 (+cam)",
+  "model": "devkit_mnv4s050_96_stem16_cut3_kd",
+  "kind": "cls",
+  "mmacs": 6.64,
+  "time": "~6 ms",
+  "time_ms": 6.1,
+  "memory": null,
+  "accuracy": 79.7,
+  "macro_f1": 70.3,
+  "crops_per_s": 163.8,
+  "energy_mj": 12.21
+ },
+ {
+  "board": "ESP32-CAM",
+  "price": "$6-10",
+  "model": "devkit_mnv4s050_96_stem16_kd",
+  "kind": "cls",
+  "mmacs": 9.85,
+  "time": "~1047-2095 ms (PSRAM)",
+  "time_ms": 1571.1,
+  "memory": {
+   "arena_kb": 138.5,
+   "where": "external PSRAM (slower)"
+  },
+  "accuracy": 77.7,
+  "macro_f1": 60.4,
+  "crops_per_s": 0.6,
+  "energy_mj": 549.88
+ },
+ {
+  "board": "ESP32-S3 cam board",
+  "price": "$10-15",
+  "model": "devkit_mnv4s050_96_stem16_kd",
+  "kind": "cls",
+  "mmacs": 9.85,
+  "time": "~74 ms",
+  "time_ms": 74.0,
+  "memory": {
+   "arena_kb": 138.7,
+   "where": "internal RAM"
+  },
+  "accuracy": 77.7,
+  "macro_f1": 60.4,
+  "crops_per_s": 13.5,
+  "energy_mj": 22.21
+ },
+ {
+  "board": "Raspberry Pi Zero 2 W",
+  "price": "$15 (+cam)",
+  "model": "devkit_mnv4s050_96_stem16_kd",
+  "kind": "cls",
+  "mmacs": 9.85,
+  "time": "~7 ms",
+  "time_ms": 6.6,
+  "memory": null,
+  "accuracy": 77.7,
+  "macro_f1": 60.4,
+  "crops_per_s": 150.6,
+  "energy_mj": 13.28
+ },
+ {
+  "board": "ESP32-S3 cam board",
+  "price": "$10-15",
+  "model": "s3_mnv4s_96_kd",
+  "kind": "cls",
+  "mmacs": 34.94,
+  "time": "~525-1051 ms (PSRAM)",
+  "time_ms": 788.2,
+  "memory": {
+   "arena_kb": 257.8,
+   "where": "external PSRAM (slower)"
+  },
+  "accuracy": 83.8,
+  "macro_f1": 75.7,
+  "crops_per_s": 1.3,
+  "energy_mj": 236.45
+ },
+ {
+  "board": "Raspberry Pi Zero 2 W",
+  "price": "$15 (+cam)",
+  "model": "s3_mnv4s_96_kd",
+  "kind": "cls",
+  "mmacs": 34.94,
+  "time": "~11 ms",
+  "time_ms": 10.8,
+  "memory": null,
+  "accuracy": 83.8,
+  "macro_f1": 75.7,
+  "crops_per_s": 92.4,
+  "energy_mj": 21.65
+ },
+ {
+  "board": "Raspberry Pi Zero 2 W",
+  "price": "$15 (+cam)",
+  "model": "honest_yolo26n-seg_320",
+  "kind": "yolo",
+  "box_map50": 67.2,
+  "mask_map50": 65.2,
+  "time": "~215 ms",
+  "time_ms": 215.5,
+  "gmacs": 1.29,
+  "m2_per_s": 9.1,
+  "energy_mj_per_m2": 219.9
+ },
+ {
+  "board": "Raspberry Pi Zero 2 W",
+  "price": "$15 (+cam)",
+  "model": "honest_yolo26n-seg_320_cp",
+  "kind": "yolo",
+  "box_map50": 69.4,
+  "mask_map50": 67.3,
+  "time": "~215 ms",
+  "time_ms": 215.5,
+  "gmacs": 1.29,
+  "m2_per_s": 9.1,
+  "energy_mj_per_m2": 219.9
+ },
+ {
+  "board": "RTX 5060 (PC GPU)",
+  "price": "-",
+  "model": "honest_yolo11n-seg_640",
+  "kind": "yolo",
+  "box_map50": 68.2,
+  "mask_map50": 66.7,
+  "time": "3.2 ms (measured)",
+  "time_ms": 3.2,
+  "gmacs": 4.93
+ },
+ {
+  "board": "RTX 5060 (PC GPU)",
+  "price": "-",
+  "model": "honest_yolo26s-seg_640_cp",
+  "kind": "yolo",
+  "box_map50": 72.1,
+  "mask_map50": 70.3,
+  "time": "5.9 ms (measured)",
+  "time_ms": 5.9,
+  "gmacs": 18.67
+ }
+]

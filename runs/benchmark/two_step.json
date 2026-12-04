@@ -1,0 +1,119 @@
+[
+ {
+  "board": "ESP32 DevKit / CAM",
+  "detector": "devkit_mnv4s050_96_stem16_kd",
+  "classifier": "devkit_mnv4s050_96_stem16_cut3_kd",
+  "settings": {
+   "threshold": 0.85,
+   "crop_factor": 1.0,
+   "bg_reject": 0.4,
+   "mode": "classifier"
+  },
+  "two_step": {
+   "class": 55.3,
+   "per_class": {
+    "Cardboard": 42,
+    "Fabrics": 44,
+    "Glass": 89,
+    "Metal": 58,
+    "Other": 27,
+    "Plastic": 61,
+    "Wood": 15
+   },
+   "litter": 74.2,
+   "false_alarms_per_100m2": 11.6
+  },
+  "detector_only": {
+   "litter": 72.6,
+   "cls": 42.5,
+   "per_class": {
+    "Cardboard": 29,
+    "Fabrics": 30,
+    "Glass": 85,
+    "Metal": 24,
+    "Other": 13,
+    "Plastic": 53,
+    "Wood": 21
+   },
+   "false_alarms_per_100m2": 29.1
+  }
+ },
+ {
+  "board": "ESP32-S3",
+  "detector": "cam_mnv4s_96_kd",
+  "classifier": "devkit_mnv4s050_96_stem16_cut3_kd",
+  "settings": {
+   "threshold": 0.85,
+   "crop_factor": 1.0,
+   "bg_reject": 0.4,
+   "mode": "product"
+  },
+  "two_step": {
+   "class": 57.4,
+   "per_class": {
+    "Cardboard": 34,
+    "Fabrics": 25,
+    "Glass": 95,
+    "Metal": 56,
+    "Other": 33,
+    "Plastic": 64,
+    "Wood": 49
+   },
+   "litter": 73.2,
+   "false_alarms_per_100m2": 7.1
+  },
+  "detector_only": {
+   "litter": 75.3,
+   "cls": 53.7,
+   "per_class": {
+    "Cardboard": 33,
+    "Fabrics": 25,
+    "Glass": 94,
+    "Metal": 33,
+    "Other": 21,
+    "Plastic": 64,
+    "Wood": 60
+   },
+   "false_alarms_per_100m2": 20.0
+  }
+ },
+ {
+  "board": "ESP32-S3 (bigger classifier, slow memory)",
+  "detector": "cam_mnv4s_96_kd",
+  "classifier": "s3_mnv4s_96_kd",
+  "settings": {
+   "threshold": 0.7,
+   "crop_factor": 1.0,
+   "bg_reject": 0.4,
+   "mode": "product"
+  },
+  "two_step": {
+   "class": 58.0,
+   "per_class": {
+    "Cardboard": 47,
+    "Fabrics": 42,
+    "Glass": 90,
+    "Metal": 49,
+    "Other": 27,
+    "Plastic": 64,
+    "Wood": 55
+   },
+   "litter": 75.0,
+   "false_alarms_per_100m2": 14.9
+  },
+  "detector_only": {
+   "litter": 75.3,
+   "cls": 53.7,
+   "per_class": {
+    "Cardboard": 33,
+    "Fabrics": 25,
+    "Glass": 94,
+    "Metal": 33,
+    "Other": 21,
+    "Plastic": 64,
+    "Wood": 60
+   },
+   "false_alarms_per_100m2": 20.0
+  }
+ }
+]

@@ -1,0 +1,16 @@
+# 4 MB flash, one app partition using the whole flash (model + TFLite Micro)
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+# full speed CPU, optimise for speed
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+# inference can take a while: don't let the watchdog reset the chip
+CONFIG_ESP_TASK_WDT_EN=n
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+# fast USB-serial link to the PC (pictures for the benchmark / 3D simulation)
+CONFIG_ESP_CONSOLE_UART_CUSTOM=y
+CONFIG_ESP_CONSOLE_UART_CUSTOM_NUM_0=y
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=921600
+# one console only (the USB-JTAG secondary console hangs in the emulator)
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

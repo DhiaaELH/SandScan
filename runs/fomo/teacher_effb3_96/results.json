@@ -1,0 +1,58 @@
+{
+ "size": 96,
+ "test_full": {
+  "threshold": 0.96,
+  "class": {
+   "precision": 0.730593607305936,
+   "recall": 0.5271828665568369,
+   "f1": 0.6124401913875598
+  },
+  "per_class_f1": {
+   "Cardboard": 0.512,
+   "Fabrics": 0.385,
+   "Glass": 0.916,
+   "Metal": 0.623,
+   "Other": 0.315,
+   "Plastic": 0.651,
+   "Wood": 0.833
+  },
+  "litter": {
+   "precision": 0.9223744292237442,
+   "recall": 0.6655683690280065,
+   "f1": 0.7732057416267942
+  },
+  "count_mae": 0.5896739130434783
+ },
+ "test_tiles2": {
+  "threshold": 0.93,
+  "class": {
+   "precision": 0.5399002493765586,
+   "recall": 0.71334431630972,
+   "f1": 0.6146202980837473
+  },
+  "per_class_f1": {
+   "Cardboard": 0.338,
+   "Fabrics": 0.633,
+   "Glass": 0.735,
+   "Metal": 0.505,
+   "Other": 0.367,
+   "Plastic": 0.721,
+   "Wood": 0.63
+  },
+  "litter": {
+   "precision": 0.6471321695760599,
+   "recall": 0.8550247116968699,
+   "f1": 0.7366926898509583
+  },
+  "count_mae": 0.8179347826086957
+ },
+ "false_alarms_per_100m2_clean_beach": 10.993829797096833,
+ "name": "teacher_effb3_96",
+ "profile": {
+  "weights_kb": 2197.426,
+  "peak_act_kb": 663.552,
+  "mmacs": 111.391616
+ },
+ "best_val_f1": 0.5519176800748363,
+ "minutes": 39.85010472933451
+}

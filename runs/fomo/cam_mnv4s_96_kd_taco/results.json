@@ -1,0 +1,58 @@
+{
+ "size": 96,
+ "test_full": {
+  "threshold": 0.9,
+  "class": {
+   "precision": 0.6093117408906883,
+   "recall": 0.4958813838550247,
+   "f1": 0.5467756584922797
+  },
+  "per_class_f1": {
+   "Cardboard": 0.337,
+   "Fabrics": 0.317,
+   "Glass": 0.903,
+   "Metal": 0.426,
+   "Other": 0.269,
+   "Plastic": 0.622,
+   "Wood": 0.689
+  },
+  "litter": {
+   "precision": 0.8623481781376519,
+   "recall": 0.7018121911037891,
+   "f1": 0.773841961852861
+  },
+  "count_mae": 0.5679347826086957
+ },
+ "test_tiles2": {
+  "threshold": 0.96,
+  "class": {
+   "precision": 0.48717948717948717,
+   "recall": 0.6260296540362438,
+   "f1": 0.547945205479452
+  },
+  "per_class_f1": {
+   "Cardboard": 0.336,
+   "Fabrics": 0.454,
+   "Glass": 0.697,
+   "Metal": 0.391,
+   "Other": 0.301,
+   "Plastic": 0.663,
+   "Wood": 0.581
+  },
+  "litter": {
+   "precision": 0.6435897435897436,
+   "recall": 0.8270181219110379,
+   "f1": 0.7238644556596973
+  },
+  "count_mae": 0.8070652173913043
+ },
+ "false_alarms_per_100m2_clean_beach": 24.574443075863506,
+ "name": "cam_mnv4s_96_kd_taco",
+ "profile": {
+  "weights_kb": 324.072,
+  "peak_act_kb": 147.456,
+  "mmacs": 24.423552
+ },
+ "best_val_f1": 0.48534358481499273,
+ "minutes": 40.19933211008708
+}

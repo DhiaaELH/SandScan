@@ -1,0 +1,5 @@
+dependencies:
+  espressif/esp-tflite-micro: "*"
+  # esp-nn 1.6.0 (Nov 2026) gave wrong convolution results in our tests (new ESP32 MAC16 path and new
+  # ESP32-S3 3x3 path, checked layer by layer against the reference kernel) -> stay on the 1.5 series.
+  espressif/esp-nn: ">=1.5.0,<1.6.0"

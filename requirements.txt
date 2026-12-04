@@ -1,0 +1,24 @@
+# Python 3.12. Install PyTorch with CUDA first (RTX 50xx needs CUDA 12.8 builds):
+#   pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
+# then:  pip install -r requirements.txt
+timm==1.0.31
+ultralytics==8.4.226
+opencv-python==5.1.0.95
+numpy==2.5.4
+pillow==13.0.0
+scipy==1.18.1
+imagehash==4.3.2
+pyyaml==6.0.4
+# int8 export for the chips (PyTorch -> ONNX -> TFLite)
+onnx==1.23.2
+onnxsim==0.8.1
+onnxruntime==1.32.0
+onnx2tf==1.28.8
+onnx-graphsurgeon==0.6.1
+sng4onnx==2.0.1
+tensorflow==2.22.0
+tf-keras==2.22.0
+ai-edge-litert==2.4.1
+# extras
+codecarbon==3.3.3      # energy / CO2 of training
+pyserial==3.5          # talk to a real ESP32 over USB

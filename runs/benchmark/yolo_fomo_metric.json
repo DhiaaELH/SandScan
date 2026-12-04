@@ -1,0 +1,18 @@
+[
+ {
+  "model": "honest_yolo26n-seg_320_cp",
+  "board": "Pi Zero 2 W",
+  "threshold": 0.4,
+  "class": 75.1931330472103,
+  "litter": 83.77682403433477,
+  "count_err": 0.4320652173913043
+ },
+ {
+  "model": "honest_yolo26s-seg_640_cp",
+  "board": "laptop GPU",
+  "threshold": 0.35,
+  "class": 77.98634812286689,
+  "litter": 85.83617747440273,
+  "count_err": 0.34782608695652173
+ }
+]

@@ -1,0 +1,58 @@
+{
+ "size": 96,
+ "test_full": {
+  "threshold": 0.85,
+  "class": {
+   "precision": 0.5607985480943739,
+   "recall": 0.5090609555189456,
+   "f1": 0.5336787564766838
+  },
+  "per_class_f1": {
+   "Cardboard": 0.364,
+   "Fabrics": 0.327,
+   "Glass": 0.901,
+   "Metal": 0.433,
+   "Other": 0.292,
+   "Plastic": 0.603,
+   "Wood": 0.639
+  },
+  "litter": {
+   "precision": 0.8148820326678766,
+   "recall": 0.7397034596375618,
+   "f1": 0.775474956822107
+  },
+  "count_mae": 0.5760869565217391
+ },
+ "test_tiles2": {
+  "threshold": 0.96,
+  "class": {
+   "precision": 0.4981179422835634,
+   "recall": 0.6540362438220758,
+   "f1": 0.5655270655270656
+  },
+  "per_class_f1": {
+   "Cardboard": 0.365,
+   "Fabrics": 0.415,
+   "Glass": 0.692,
+   "Metal": 0.466,
+   "Other": 0.299,
+   "Plastic": 0.698,
+   "Wood": 0.548
+  },
+  "litter": {
+   "precision": 0.6411543287327478,
+   "recall": 0.841845140032949,
+   "f1": 0.7279202279202279
+  },
+  "count_mae": 0.8152173913043478
+ },
+ "false_alarms_per_100m2_clean_beach": 29.10131416878573,
+ "name": "cam_mnv4s_96_kd_plus",
+ "profile": {
+  "weights_kb": 324.072,
+  "peak_act_kb": 147.456,
+  "mmacs": 24.423552
+ },
+ "best_val_f1": 0.48034515819750717,
+ "minutes": 41.79624170064926
+}
