@@ -32,7 +32,11 @@ Then copy the `firmware/prebuilt/` folder to the laptop (USB stick, or commit it
 1. Plug the ESP32 DevKit V1 into USB. In Device Manager, under "Ports (COM & LPT)", note the COM port
    (for example COM5). If no port appears, Windows needs the CP210x or CH340 driver (depends on the board).
 2. Install the flashing tool once: `.venv\Scripts\python -m pip install esptool`
-3. Flash one build, then test it (replace COM5):
+3. **One click for all three:** `powershell -ExecutionPolicy Bypass -File firmware\test_devkit.ps1`
+   flashes and tests each build in turn (about 4 minutes) and writes `runs\devkit_real\summary.txt`.
+   Last run (2026-12-05, COM3): all three pass, and the chip matched the PC on 25 of 25 pictures for
+   the two-step and helper builds. See [TECHNICAL.md](../docs/TECHNICAL.md) for the numbers.
+4. Or flash one build by hand, then test it (replace COM5):
 
 | Build | Flash | Test (25 test pictures, chip vs PC) |
 |---|---|---|

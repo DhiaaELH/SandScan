@@ -146,7 +146,8 @@ def main():
             print(f"  {p.name}: chip+laptop {sorted(named)} | PC {pc}")
     print(f"{len(files)} pictures ({args.link} link): same spots AND names on {same}; "
           f"close-up data from the chip {np.mean(sent_bytes) / 1024:.0f} KB per picture (raw RGB); "
-          f"chip time in emulator (not real speed) {np.mean(t_chip):.0f} ms")
+          f"chip time {'on the real board' if args.serial else 'in emulator (not real speed)'} "
+          f"{np.mean(t_chip):.0f} ms")
 
 
 if __name__ == "__main__":

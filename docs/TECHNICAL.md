@@ -171,6 +171,33 @@ powershell -ExecutionPolicy Bypass -File scripts\esp32_virtual_run.ps1 -Target e
 **Real board:** the firmware has a PC-link mode. `brain_server.py` can talk to it with `serial:COM5`
 (USB), or to QEMU with `tcp:127.0.0.1:5556`.
 
+**Tested on a real ESP32 DevKit V1 (2026-12-05).** `firmware\test_devkit.ps1` flashes the three prebuilt
+programs (`firmware/prebuilt/*.bin`, see `firmware/PREBUILT_FOR_LAPTOP.md`) one after the other and
+checks each one. Results are saved in `runs/devkit_real/`.
+
+| Build | Real speed | Chip vs PC on 25 test pictures |
+|---|---|---|
+| Detector alone | 447 ms per picture (2.2 pictures/s) | self-test: same 2 spots as the PC int8 model |
+| Two-step | 1059 ms per picture on average (detector + one close-up per spot) | 25 of 25 identical (same spots, same names) |
+| Laptop helper | 447 ms per picture on the chip | 25 of 25 identical (same spots, same names) |
+
+- **Live showcase page:** `powershell -ExecutionPolicy Bypass -File chip_showcase.ps1` opens a page
+  (`scripts/chip_showcase.py` + `.html`, at http://127.0.0.1:8765) that sends the test pictures to the
+  board and draws the chip's answers: green = right material, amber = wrong material, red = false alarm,
+  dashed = missed. Arrow keys or Previous / Next change the picture, Space plays them in a loop. It shows
+  the speed measured live, the official test-set scores of the program on the card, the chip's memory
+  and the chip-vs-PC check. It can also write another of the three programs to the card. The page
+  works out by itself which program is on the card.
+- **USB driver:** the board's USB chip is a CP2102. Windows needs the Silicon Labs CP210x driver; it is
+  also in the Microsoft Update Catalog (search `VID_10C4&PID_EA60`).
+- **Opening the port restarts the board.** The USB chip can also still hold an old `READY` from the
+  last session. `chip_link_test.py` therefore restarts the board itself and waits for a fresh start-up
+  before it sends a picture.
+- **Laptop helper on the DevKit:** only the `img` link works (the chip sends spot positions and the
+  laptop cuts the close-ups). The `ful` link needs PSRAM, which the DevKit does not have.
+- **Self-test text:** the self-test still says "emulator, not real speed" next to the two-step time;
+  on the real board, the numbers it prints are the real ones.
+
 **Three builds** (`make_firmware_assets.py` writes `TWO_STEP` / `HELPER` into `model_config.h`):
 
 | Build | Command | What the chip does |

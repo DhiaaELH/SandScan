@@ -32,8 +32,24 @@ class Link:
     def __init__(self, port=None, serial_port=None):
         if serial_port:
             import serial
-            self.s = serial.Serial(serial_port, 921600, timeout=30)
-            self.read, self.write = self.s.read, self.s.write
+            self.s = serial.Serial()
+            self.s.port, self.s.baudrate, self.s.timeout = serial_port, 921600, 30
+            self.s.dtr = self.s.rts = False
+            self.s.open()
+            # take what has arrived (at least 1 byte): read(4096) would wait the full timeout for 4096 bytes
+            self.read = lambda n: self.s.read(min(n, max(1, self.s.in_waiting)))
+            self.write = self.s.write
+            # restart the board and skip everything until its bootloader's first line: the USB chip can still
+            # hold an old "READY" from the last session, and a picture sent while the board restarts is lost
+            self.s.rts = True
+            time.sleep(0.1)
+            self.s.reset_input_buffer()
+            self.s.rts = False
+            t, boot, mark = time.time(), b"", b"2nd stage bootloader"
+            while mark not in boot and time.time() - t < 10:
+                boot += self.s.read(max(1, self.s.in_waiting))
+            self.buf = boot[boot.find(mark):] if mark in boot else boot
+            return
         else:
             for _ in range(60):
                 try:
@@ -127,7 +143,8 @@ def main():
         if chip != pc:
             print(f"  {p.name}: chip {chip} | PC {pc}")
     print(f"{total} pictures: same spots on {same_spots}, same spots AND names on {same_names} "
-          f"(chip time in emulator, not real speed: {np.mean(t_chip):.0f} ms per picture)")
+          f"(chip time {'on the real board' if args.serial else 'in emulator, not real speed'}: "
+          f"{np.mean(t_chip):.0f} ms per picture)")
 
 
 if __name__ == "__main__":
