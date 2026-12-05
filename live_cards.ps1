@@ -9,7 +9,7 @@
 $root = $PSScriptRoot
 # Every option of docs/TESTING_OPTIONS.md (same models, settings and chip-exact maths as test_bench.py).
 # Keys 1-6 = card (DevKit, CAM, S3, Pi Zero, laptop, Jetson), O = next option of that card.
-$options = "D1 D2 D3 C1 C2 C3 C4 S1 S2 S3 S4 S5 P1 P2 L1 J1".Split(" ")
+$options = "D1 D2 D3 C1 C2 C3 C4 S1 S2 S3 S4 S5 P1 P2 L1 J1 H1 O1".Split(" ")
 $brains = ($options | ForEach-Object { "$_=opt:$_" }) -join ";"
 
 function Test-Brain { [bool](Get-NetTCPConnection -LocalPort 5555 -State Listen -ErrorAction SilentlyContinue) }

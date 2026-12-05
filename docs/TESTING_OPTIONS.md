@@ -89,7 +89,7 @@ bit-exact with TensorFlow Lite Micro).
 | What | Why not an option |
 |---|---|
 | Models trained with extra data (`*_plus`, `*_taco`: TACO / BeachLitter) | lost against the current models; evidence for the "extra data didn't help" slide |
-| Official-split YOLO (`official_yolo11n-seg_640`) | leaky split (82 % vs 68 % honest); only for the leakage slide |
+| Official-split YOLO (`official_yolo11n-seg_640`) | leaky split (82 % vs 68 % honest); only for the leakage slide and the sim's leakage test card (O1, next to the same model on the honest split, H1) |
 | Full-size DevKit classifier | doesn't fit the DevKit; the slim one is better anyway |
 | Older models (MobileNetV3 FOMO, 160 px FOMO, 64 px classifiers, YOLO26n without copy-paste, YOLO11n honest, YOLO26l) | replaced by better versions; MobileNetV3 doesn't run on ESP32; YOLO26l was too slow to train on 8 GB |
 | Teacher models (EfficientNet-B3 grid detector) | training helpers; ConvNeXt is used as the laptop namer in D3/C4/S5 |

@@ -88,6 +88,9 @@ are exact copies. A model can score very high there just by remembering the trai
   or in testing, never both.
 - **Same model, both splits:** the same YOLO model, trained the same way, scores **82 %** on the
   official split and **68 %** on ours (strict box score, mAP50). That 14-point gap is the memory effect.
+  With our lenient F1 score, finding litter barely changes (86.1 vs 85.3), but naming the material
+  drops from 81.7 to 75.6, and for rare materials by up to 29 points (cardboard 88 → 59, metal 86 → 59):
+  the model had memorised those exact pieces. Both versions can be flown in the 3D sim (card 7).
 - **Why it matters:** the ~99 % reported for this dataset comes from the official split. Our numbers
   show what you can expect on a **new beach**.
 

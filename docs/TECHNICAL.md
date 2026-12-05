@@ -284,18 +284,23 @@ Speed estimates use these figures:
   `@devkit|@cam|@s3|@pi` makes a brain answer at that card's estimated speed (from `boards.json`).
 - **`opt:<ID>` brains** run any option of `docs/TESTING_OPTIONS.md` through `test_bench.make()`: same
   models, settings and chip-exact maths (checked: identical detections to `test_bench.py` on test pictures
-  for all 16 options). Each tile is resized to 640 px like the test pictures. The answer is delayed to the
+  for all 16 options and H1/O1). Each tile is resized to 640 px like the test pictures. The answer is delayed to the
   card's estimated time: detector time per tile, plus classifier time (two-step) or ~80 ms of WiFi (helper)
-  per close-up (`test_bench.card_ms`). Laptop and Jetson answer at real PC GPU time. C1/C3 share D1/D2's
-  loaded models. YOLO options (P1, L1, J1) also send each piece's outline (`poly`, simplified mask polygon
+  per close-up (`test_bench.card_ms`). Laptop, Jetson and the leakage test answer at real PC GPU time. C1/C3 share D1/D2's
+  loaded models. YOLO options (P1, L1, J1, H1, O1) also send each piece's outline (`poly`, simplified mask polygon
   in camera-picture fractions), drawn filled in the AI camera view. Chip options only give a position
   (circle) and send `score = -1` (no score).
 - **Launcher:** `live_cards.ps1` stops any leftover `brain_server.py` on port 5555, then starts a fresh one
-  (hidden, log in `runs/sim/brain_server.log`) with all 16 options, waits until port 5555 listens, and
+  (hidden, log in `runs/sim/brain_server.log`) with all 16 options plus the leakage test (H1, O1), waits until port 5555 listens, and
   opens Godot (`Start-Process` + `WaitForExit`, because `& godot` returns at once). If the server fails, the
   launcher shows its last messages and stays open. For a second test copy: `brain_server.py --port 5556`
   and `godot --path sim/beach_sim -- --port 5556` (also `--demo --seconds 30 --brain 2`: autopilot +
   screenshots in `runs/sim/shots`).
+- **Leakage test card (H1 / O1):** the same YOLO11 nano trained on the honest split (H1) and on the
+  original split (O1). O1's test score is on the original test pictures (finds 86.1 / names 81.7 vs
+  H1 85.3 / 75.6 on the honest ones). The sim beach is built from the honest test pictures, and 300 of
+  those 368 are in O1's training pictures, so O1 looks better in the sim than it is (on those pictures:
+  finds 92.1 / names 89.6); its info line says so.
 - **Cards and options:** the hello reply gives each brain a `card` and `card_name`. Keys 1–9 pick the card
   (by key position, so AZERTY and the numpad work), and O cycles that card's options. Switching rebuilds the
   same litter layout (`beach_seed`), so every option starts with a fresh, comparable score; N makes a new
@@ -303,7 +308,7 @@ Speed estimates use these figures:
 
   | Keys | Action |
   |---|---|
-  | 1–6 | switch card (the list is shown at the top left) |
+  | 1–7 | switch card (the list is shown at the top left; 7 = leakage test) |
   | O | next option of this card (e.g. DevKit: alone → two-step → laptop helper) |
   | WASD / R F / Q E | fly |
   | P | autopilot on / off (any flying key also stops it) |

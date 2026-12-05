@@ -8,7 +8,7 @@ Brains (choose with --brains, switch live in the sim with keys 1..9):
   serial:<COM port>        the REAL ESP32 over USB (firmware/litter_fomo, PC-link mode)
   tcp:<host>:<port>        the EMULATED ESP32 (QEMU started with -serial tcp::<port>,server)
   yolo:<weights.pt>        YOLO on the GPU (reference "big brain")
-  opt:<ID>                 any option of docs/TESTING_OPTIONS.md (D1..D3, C1..C4, S1..S5, P1, P2, L1, J1): the same
+  opt:<ID>                 any option of docs/TESTING_OPTIONS.md (D1..D3, C1..C4, S1..S5, P1, P2, L1, J1, and the leakage test H1 / O1): the same
                            models, settings and chip-exact maths as scripts/test_bench.py, at the card's speed
 Add @devkit / @cam / @s3 / @pi to any brain to make it answer at that card's (estimated) speed, taken from
 runs/benchmark/boards.json, e.g.  devkit=fomo-int8:runs/fomo/devkit_mnv4s050_96_stem16_kd@devkit
@@ -127,7 +127,7 @@ class YoloBrain:
 
 
 CARD_NAMES = dict(devkit="ESP32 DevKit V1", cam="ESP32-CAM", s3="ESP32-S3", pi="Pi Zero 2 W", laptop="Laptop GPU",
-                  jetson="Jetson Orin Nano")
+                  jetson="Jetson Orin Nano", compare="Leakage test")
 
 
 def bench_rows():
@@ -137,7 +137,7 @@ def bench_rows():
     if f.exists():
         for line in f.read_text(encoding="utf-8").splitlines():
             c = [x.strip() for x in line.split("|")]
-            if len(c) > 8 and c[8] == "math=chip":
+            if len(c) > 8 and c[8].startswith("math=chip"):
                 rows[c[1]] = (c[3], c[4], c[5], c[6])
     return rows
 
@@ -172,6 +172,12 @@ class OptionBrain:
             speed = " | Jetson ~12-18 ms per picture (estimated); here: real PC GPU time"
         elif self.card == "laptop":
             speed = " | real PC GPU time"
+        elif self.card == "compare":
+            speed = " | real PC GPU time"
+            if parts.get("split") == "official":
+                test = test.replace("test:", "test (original test pictures):")
+                speed += (" | WARNING: 300 of the 368 pictures this beach is made from were in its training"
+                          " pictures, so it looks better here than it really is")
         else:
             speed = f" | {r[3]} per picture on the card (estimated)" if r else ""
         self.info = f"{opt} {self.card_name}: {label}{test}{speed}"
@@ -198,7 +204,7 @@ class OptionBrain:
                 out.append([(int(c), float(x) / 640, float(y) / 640, -1.0) for c, x, y in dets])
         # time on the real card: one detector run per tile + one classifier run / WiFi send per close-up
         base, one = self.tb.card_ms(self.opt, 0), self.tb.card_ms(self.opt, 1)
-        if base is None or self.card in ("laptop", "jetson"):
+        if base is None or self.card in ("laptop", "jetson", "compare"):
             self.last_target = None
         else:
             self.last_target = len(tiles) * base + items * (one - base)

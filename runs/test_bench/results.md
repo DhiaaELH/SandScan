@@ -16,3 +16,5 @@
 | C1 | ESP32-CAM small detector | 72.3 | 40.6 | 28.5 | ~373 ms | 94.6 KB fast | math=chip |
 | C3 | ESP32-CAM two-step on chip | 74.0 | 55.3 | 12.9 | ~825 ms (1.3 close-ups) | 95.4 KB fast | math=chip |
 | C4 | ESP32-CAM finds -> laptop names | 75.5 | 66.8 | 9.7 | ~476 ms (1.3 close-ups) | 94.6 KB fast | math=chip |
+| H1 | YOLO11 nano, honest split | 85.3 | 75.6 | 3.9 | ~3 ms | - | math=chip |
+| O1 | YOLO11 nano, original split (leakage) | 86.1 | 81.7 | 3.2 | - | - | math=chip, test=official split |

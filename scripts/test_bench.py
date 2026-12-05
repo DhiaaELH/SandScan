@@ -46,9 +46,14 @@ OPTIONS = {   # id: (card, label, kind, parts)
     "L1": ("laptop", "Laptop YOLO small (outlines)", "yolo", dict(w=Y + "honest_yolo26s-seg_640_cp", imgsz=640)),
     "L2": ("laptop", "Ready-made YOLOE (no training)", "yoloe", dict(w="runs/zero_shot/yoloe-26l-seg.pt")),
     "J1": ("jetson", "Jetson tier YOLO medium (outlines)", "yolo", dict(w=Y + "honest_yolo26m-seg_640_cp", imgsz=640)),
+    # leakage comparison: the same YOLO11 nano trained on the honest split and on the original (leaky) split.
+    # O1 is scored on the original test pictures; 300 of the 368 honest test pictures are in its training set.
+    "H1": ("compare", "YOLO11 nano, honest split", "yolo", dict(w=Y + "honest_yolo11n-seg_640", imgsz=640)),
+    "O1": ("compare", "YOLO11 nano, original split (leakage)", "yolo",
+           dict(w=Y + "official_yolo11n-seg_640", imgsz=640, split="official")),
 }
 BOARD_NAMES = dict(devkit="ESP32 DevKit V1", cam="ESP32-CAM", s3="ESP32-S3 cam board", pi="Raspberry Pi Zero 2 W",
-                   laptop="RTX 5060 (PC GPU)")
+                   laptop="RTX 5060 (PC GPU)", compare="RTX 5060 (PC GPU)")
 RADIO_MS_PER_CROP = 80.0   # helper: one 160x160 RGB close-up (77 KB) over ESP32 WiFi at ~1 MB/s
 
 
@@ -182,10 +187,11 @@ def make(opt, args):
 
 
 # ----------------------------------------------------------------------------------------------- scoring
-def score(pred, cell):
+def score(pred, cell, split="honest"):
     import cv2
     import numpy as np
     import fomo
+    fomo.DATA = ROOT / "data" / split      # test pictures of this split (O1: the original split)
     k = fomo.NC - 1
     acc = {ca: [np.zeros(k), np.zeros(k), np.zeros(k)] for ca in (True, False)}
     t0 = time.time()
@@ -330,7 +336,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--option", nargs="*", default=[])
-    ap.add_argument("--card", default=None, help="devkit | cam | s3 | pi | laptop | jetson")
+    ap.add_argument("--card", default=None, help="devkit | cam | s3 | pi | laptop | jetson | compare")
     ap.add_argument("--math", default="chip", choices=["chip", "fast", "float"],
                     help="chip models: chip-exact int8 (default), PC fast int8, or float")
     ap.add_argument("--threshold", type=float, default=None)
@@ -354,10 +360,12 @@ def main():
         except FileNotFoundError as e:
             print(f"{o}: skipped ({e})")
             continue
-        r = score(pred, pred.cell)
+        split = OPTIONS[o][3].get("split", "honest")
+        r = score(pred, pred.cell, split)
         t, m = speed_memory(o, pred)
         setting = f"math={args.math}" + (f", tiles={args.tiles}" if args.tiles > 1 else "") + \
-                  (f", threshold={args.threshold}" if args.threshold else "")
+                  (f", threshold={args.threshold}" if args.threshold else "") + \
+                  (f", test={split} split" if split != "honest" else "")
         rows.append(f"| {o} | {OPTIONS[o][1]} | {r['finds']} | {r['names']} | {r['false_alarms']} | {t} | {m} | "
                     f"{setting} |")
         print(rows[-1], "|", r["per_material"], flush=True)
