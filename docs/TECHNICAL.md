@@ -27,7 +27,7 @@ Everything needed to reproduce, test and continue the work. For the project over
 | `scripts/chip_link_test.py` | Drives the ESP32 program over its serial link (emulator or real board) and checks it gives the PC's exact answers (two-step builds) |
 | `scripts/laptop_helper.py` | The laptop side of "chip finds → laptop names": talks to a helper-build chip, names the close-ups, checks against the PC |
 | `scripts/make_extra_data.py`, `download_taco.py`, `compare_plus.py`, `baseline.py` | Extra-dataset experiment (TACO / BeachLitter): build, compare, safety copy/restore. **Result: it did not help** |
-| `scripts/brain_server.py`, `make_sim_assets.py`, `make_sim_ground.py`, `check_sim_floor.py`, and `live_cards.ps1` (root) | 3D simulation support (see section 9) |
+| `scripts/brain_server.py`, `make_sim_assets.py`, `make_sim_ground.py`, `check_sim_floor.py`, `check_sim_link.py`, and `live_cards.ps1` (root) | 3D simulation support (see section 9 and `SIM_SCENERY_BRIEF.md`) |
 | `scripts/recipes/*.sh` | The exact training sequences we ran (run with Git Bash) |
 | `firmware/litter_fomo/` | ESP-IDF project: TensorFlow Lite Micro + ESP-NN. Three builds: detector alone, **two-step** (detector + classifier sharing one memory block), **laptop helper** (detector, close-ups go to the laptop) |
 | `sim/beach_sim/` | Godot 4.7 project of the drone simulation |
@@ -333,6 +333,10 @@ Speed estimates use these figures:
 1. Real ESP32 DevKit / ESP32-CAM tests: flash the two-step and helper builds; compare with QEMU with
    `chip_link_test.py --serial COMx`; recheck ESP-NN 1.6.
 2. WiFi link for the helper on the ESP32-CAM (today the close-ups travel over the serial link).
-3. New 3D simulation scenery (keep the brain-server protocol, section 9). Add the two-step and helper
-   modes as brains.
+3. New 3D simulation scenery: see [SIM_SCENERY_BRIEF.md](SIM_SCENERY_BRIEF.md) (rules, laptop budget,
+   checklist). `scripts/check_sim_link.py` checks the sim-helper link against `test_bench.py`.
+5. Retrain every model on the original split (jury request), keeping option IDs, protocol and asset
+   format, so the sim and the docs only need the new files and scores. Then rebuild
+   `data/sim_assets/test` from the original test pictures (300 of the 368 honest test pictures are in the
+   original training set).
 4. Showcase on new beach footage: `test_bench.py --input`.

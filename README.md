@@ -8,6 +8,13 @@ We built and tested this on four cards that each cost **under $20**, from a $5 m
 $15 mini-computer. We also built a laptop option that analyses the flight afterwards.
 
 > Developers and teammates: the technical guide is in **[docs/TECHNICAL.md](docs/TECHNICAL.md)**.
+>
+> Working on the 3D simulation? Start with **[docs/SIM_SCENERY_BRIEF.md](docs/SIM_SCENERY_BRIEF.md)**.
+
+> **Status: retraining on the original split.** The jury asked for results on the dataset's original
+> train/test split. Every model is being retrained on it, and those results will replace the tables
+> below. The cards, options and simulation stay the same. The numbers below are from our stricter
+> "honest" split, which will only be mentioned briefly.
 
 ---
 
@@ -173,7 +180,7 @@ The full list of testable options per card is in [docs/TESTING_OPTIONS.md](docs/
 | `runs/` | Final trained models (PyTorch + chip versions) and all result tables |
 | `firmware/litter_fomo/` | The ESP32 program (ESP-IDF + TensorFlow Lite Micro) |
 | `sim/beach_sim/` | 3D drone simulation prototype (Godot 4.7) |
-| `docs/` | Technical guide and the catalogue of test options |
+| `docs/` | Technical guide, the catalogue of test options, and the brief for the new 3D scenery |
 
 The dataset is **not** included, because its licence does not allow redistribution. Download it
 yourself; see [docs/TECHNICAL.md](docs/TECHNICAL.md).
