@@ -240,6 +240,16 @@ func _scatter_litter(n: int) -> void:
 		mi.rotation.y = randf() * TAU
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		litter_root.add_child(mi)
+		# you see a lit copy (sun, shadows, the sand's colour grade); the AI keeps this unshaded cut-out
+		if scenery != null:
+			mi.layers = AI_ONLY_LAYER
+			var lit := MeshInstance3D.new()
+			lit.mesh = pm
+			lit.material_override = scenery.lit_cutout_material(tex)
+			lit.transform = mi.transform
+			lit.layers = HUMAN_ONLY_LAYER
+			lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			litter_root.add_child(lit)
 		litter.append({"pos": Vector3(pos.x, 0, pos.z), "cls": int(it["cls"]), "name": it["name"],
 			"radius": max(MATCH_RADIUS, 0.5 * max(float(it["w_m"]), float(it["h_m"])) + 0.1),
 			"seen": false, "found": false, "correct": false, "marker": null})

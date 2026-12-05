@@ -408,6 +408,38 @@ vec3 sand_look(vec3 c) {
 }
 """
 
+# beach sand made of the survey photos (your view only). Shared by the terrain and the lit survey photos, so both
+# sides of the survey edge compute exactly the same sand there: no seam and no mirror.
+const SAND_GLSL := """
+uniform sampler2D ps_a : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D ps_b : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec2 ps_size = vec2(15.0, 10.0);
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+// a photo repeated without visible seams: crossfade with a copy shifted by half a tile near the tile edges
+vec3 seamless(sampler2D t, vec2 uv) {
+	vec2 f = fract(uv);
+	vec2 e = min(f, 1.0 - f);
+	float w = smoothstep(0.02, 0.16, min(e.x, e.y));
+	return mix(texture(t, uv + 0.5).rgb, texture(t, uv).rgb, w);
+}
+// two photos, the second turned and shifted, mixed in large patches
+vec3 photo_sand(vec2 p) {
+	vec3 a = seamless(ps_a, p / ps_size);
+	vec2 q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p + vec2(37.0, 11.0);
+	vec3 b = seamless(ps_b, q / ps_size);
+	return mix(a, b, smoothstep(0.3, 0.7, vnoise(p * 0.06)));
+}
+// lit albedo of that sand, with the same large brightness patches as the rest of the beach
+vec3 photo_sand_albedo(vec2 p) {
+	float macro = vnoise(p * 0.04) * 0.6 + vnoise(p * 0.15) * 0.4;
+	return photo_sand(p) * bright * (0.93 + 0.14 * macro);
+}
+"""
+
 const PHOTO_GLSL := LOOK_GLSL + """
 uniform sampler2D photos[16] : source_color, filter_linear_mipmap_anisotropic;
 uniform vec4 photo_rects[16];
@@ -433,30 +465,45 @@ vec3 photo_mirror(vec2 p, vec2 gx, vec2 gy) {
 }
 """
 
-# covers the black padding some photo tiles have at their outer edge; HUMAN_ONLY_LAYER (the AI never sees it)
-const EDGE_COVER_SHADER := """
-shader_type spatial;
-render_mode cull_disabled;
-%s
-varying vec3 wpos;
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	ALBEDO = sand_look(photo_mirror(wpos.xz, dFdx(wpos.xz), dFdy(wpos.xz))) * bright;
-	ROUGHNESS = 0.92;
-	SPECULAR = 0.3;
-}
-"""
-
 # YOUR view of the survey area: the same photos, lit by the sun (shadows of the drone, fence...) and graded like
 # the sand around them. HUMAN_ONLY_LAYER: the AI camera keeps seeing main.gd's unshaded, true-colour photos.
 const LIT_PHOTO_SHADER := """
 shader_type spatial;
 %s
 uniform sampler2D photo : source_color, filter_linear_mipmap_anisotropic;
+uniform vec4 content = vec4(0.0, 0.0, 30.0, 20.0);   // the real picture inside the photos (x0, z0, x1, z1)
+varying vec3 wpos;
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	ALBEDO = sand_look(texture(photo, UV).rgb) * bright;
+	vec2 p = wpos.xz;
+	vec3 c = texture(photo, UV).rgb * bright;
+	// the last metre inside the survey edge fades, irregularly, into the beach sand around it (the black padding
+	// of some tiles too). The AI camera never renders this: it sees main.gd's real, unshaded photos.
+	float d_in = min(min(p.x - content.x, content.z - p.x), min(p.y - content.y, content.w - p.y));
+	if (d_in < 2.0) {
+		float k = smoothstep(0.0, 0.9 + 0.8 * vnoise(p * 0.35), d_in - 0.1 + 0.5 * (vnoise(p * 1.3) - 0.5));
+		c = mix(photo_sand_albedo(p), c, k);
+	}
+	ALBEDO = sand_look(c);
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.3;
+}
+"""
+
+# YOUR view of the litter: the same cut-outs, lit and graded like the sand (the drone's shadow falls on them).
+# The AI camera keeps main.gd's unshaded cut-outs.
+const LIT_CUTOUT_SHADER := """
+shader_type spatial;
+render_mode cull_disabled;
+%s
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
+void fragment() {
+	vec4 c = texture(tex, UV);
+	ALBEDO = sand_look(c.rgb) * bright;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ROUGHNESS = 0.75;
+	SPECULAR = 0.4;
 }
 """
 
@@ -472,39 +519,15 @@ uniform vec2 survey = vec2(30.0, 20.0);
 uniform vec3 tint = vec3(1.0);
 uniform vec3 rock_tint = vec3(1.0);
 uniform float tile = 3.0;
-uniform sampler2D ps_a : source_color, filter_linear_mipmap, repeat_enable;   // survey photos used as
-uniform sampler2D ps_b : source_color, filter_linear_mipmap, repeat_enable;   // the beach sand around them
-uniform vec2 ps_size = vec2(15.0, 10.0);
 uniform float shore_gap; uniform float bay_center; uniform float bay_half; uniform float bay_curve; uniform float headland_max;
 varying vec3 wpos;
 varying vec3 wnrm;
 
 float shore_z(float x) { float d = max(abs(x - bay_center) - bay_half, 0.0); return max(-shore_gap - bay_curve * d * d, -headland_max); }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 p) {
-	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = NORMAL;
-}
-
-// a photo repeated without visible seams: crossfade with a copy shifted by half a tile near the tile edges
-vec3 seamless(sampler2D t, vec2 uv) {
-	vec2 f = fract(uv);
-	vec2 e = min(f, 1.0 - f);
-	float w = smoothstep(0.02, 0.16, min(e.x, e.y));
-	return mix(texture(t, uv + 0.5).rgb, texture(t, uv).rgb, w);
-}
-
-// beach sand made of the survey photos: two photos, the second turned and shifted, mixed in large patches
-vec3 photo_sand(vec2 p) {
-	vec3 a = seamless(ps_a, p / ps_size);
-	vec2 q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p + vec2(37.0, 11.0);
-	vec3 b = seamless(ps_b, q / ps_size);
-	return mix(a, b, smoothstep(0.3, 0.7, vnoise(p * 0.06)));
 }
 
 void fragment() {
@@ -524,9 +547,9 @@ void fragment() {
 		// your view: around the survey area the beach is made of the survey photos themselves, fading slowly
 		// (10-40 m, irregular) into the cleaner sand of the upper beach and the dunes. No sudden texture change.
 		float near = (1.0 - smoothstep(10.0, 40.0, d_out + (vnoise(p * 0.05) - 0.5) * 16.0))
-			* (1.0 - smoothstep(24.0, 36.0, s + (vnoise(p * 0.09) - 0.5) * 6.0));
+			* (1.0 - smoothstep(30.0, 42.0, s + (vnoise(p * 0.09) - 0.5) * 6.0));
 		if (near > 0.001 && n_photos > 0) {
-			alb = mix(alb, photo_sand(p) * bright * (0.93 + 0.14 * macro), near);
+			alb = mix(alb, photo_sand_albedo(p), near);
 		}
 		alb = sand_look(alb);
 	}
@@ -537,19 +560,20 @@ void fragment() {
 	vec2 gx = dFdx(p);
 	vec2 gy = dFdy(p);
 
-	// 1) seamless edge: next to the survey photos, show the photo itself mirrored at the edge, fading out
-	if (d_out < 10.0 && n_photos > 0) {
-		// short, irregular blend (1.5-3 m): no visible seam, but too short for the mirror to look like a kaleidoscope
+	// 1) AI camera: next to the survey photos, the photo itself mirrored at the edge, fading out (unchanged)
+	if (ai && d_out < 10.0 && n_photos > 0) {
 		float k = 1.0 - smoothstep(0.0, 1.5 + 1.5 * vnoise(p * 0.3), d_out + 0.6 * vnoise(p * 1.7));
-		vec3 mir = photo_mirror(p, gx, gy);
-		if (ai) {
-			unlit = mir * k;           // AI camera: unshaded, exactly as before
-			alb *= 1.0 - k;
-		} else {
-			alb = mix(alb, sand_look(mir) * bright, k);    // your view: lit, like the lit photos next to it
-		}
+		unlit = photo_mirror(p, gx, gy) * k;
+		alb *= 1.0 - k;
 		spec *= 1.0 - k;
 		nmap = mix(nmap, vec3(0.5, 0.5, 1.0), k);
+	}
+	// your view: next to the survey area the sand is matte and flat, like the lit photos it joins
+	if (!ai) {
+		float nf = 1.0 - smoothstep(3.0, 12.0, d_out);
+		rough = mix(rough, 0.92, nf);
+		spec = mix(spec, 0.3, nf);
+		nmap = mix(nmap, vec3(0.5, 0.5, 1.0), nf);
 	}
 
 	// 2) wet sand close to the waterline, darker and shinier
@@ -635,7 +659,7 @@ func _build_terrain(photo_mean: Color, photo_tiles: Array) -> void:
 	var zs := _axis(-25.0, 60.0, -340.0, 2300.0, step, 1.07, cap, [0.0, D])
 	var mi := MeshInstance3D.new()
 	mi.mesh = _grid_mesh(xs, zs, height)
-	var mat := _shader_mat(TERRAIN_SHADER % PHOTO_GLSL)
+	var mat := _shader_mat(TERRAIN_SHADER % (PHOTO_GLSL + SAND_GLSL))
 	var alb_img := _img("sand/coast_sand_01_diff_1k.jpg")
 	var tint := Vector3.ONE * TERRAIN_BRIGHTNESS
 	if alb_img != null:
@@ -651,16 +675,12 @@ func _build_terrain(photo_mean: Color, photo_tiles: Array) -> void:
 	mat.set_shader_parameter("rock_tint", Vector3(1.2, 1.0, 0.82))
 	_set_photo_params(mat, photo_tiles)
 	_look_params(mat)
-	if not photo_tiles.is_empty():
-		mat.set_shader_parameter("ps_a", photo_tiles[0]["tex"])
-		mat.set_shader_parameter("ps_b", photo_tiles[mini(3, photo_tiles.size() - 1)]["tex"])
-		mat.set_shader_parameter("ps_size", (photo_tiles[0]["rect"] as Rect2).size)
+	_sand_params(mat, photo_tiles)
 	mat.set_shader_parameter("survey", Vector2(W, D))
 	mat.set_shader_parameter("foam_noise", foam_tex)
 	_shore_params(mat)
 	mi.material_override = mat
 	add_child(mi)
-	_build_edge_cover(photo_tiles)
 
 
 func _dark_line(img: Image, i: int, row: bool) -> bool:
@@ -729,34 +749,6 @@ func _set_photo_params(mat: ShaderMaterial, photo_tiles: Array) -> void:
 	mat.set_shader_parameter("content", photo_content)
 
 
-func _build_edge_cover(photo_tiles: Array) -> void:
-	# thin strips over the black padding, showing the mirrored photo instead. HUMAN_ONLY_LAYER: the AI camera
-	# still sees the photos exactly as they are.
-	var mat := _shader_mat(EDGE_COVER_SHADER % PHOTO_GLSL)
-	_set_photo_params(mat, photo_tiles)
-	_look_params(mat)
-	var c := photo_content
-	var strips := []
-	if c.z < W - 0.001:
-		strips.append(Rect2(c.z, 0.0, W - c.z + 0.01, D + 0.01))
-	if c.w < D - 0.001:
-		strips.append(Rect2(0.0, c.w, W + 0.01, D - c.w + 0.01))
-	if c.x > 0.001:
-		strips.append(Rect2(-0.01, 0.0, c.x + 0.01, D + 0.01))
-	if c.y > 0.001:
-		strips.append(Rect2(0.0, -0.01, W + 0.01, c.y + 0.01))
-	for r: Rect2 in strips:
-		var mi := MeshInstance3D.new()
-		var pm := PlaneMesh.new()
-		pm.size = r.size
-		mi.mesh = pm
-		mi.position = Vector3(r.position.x + r.size.x / 2.0, 0.003, r.position.y + r.size.y / 2.0)
-		mi.material_override = mat
-		mi.layers = HUMAN_ONLY_LAYER
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
-
-
 func _calc_white_balance(photo_mean: Color) -> void:
 	# gains (linear light) that turn the photos' average colour towards warm sand, keeping its brightness
 	var m := photo_mean.srgb_to_linear()
@@ -774,12 +766,37 @@ func _look_params(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("bright", TERRAIN_BRIGHTNESS)
 
 
+func _sand_params(mat: ShaderMaterial, photo_tiles: Array) -> void:
+	if photo_tiles.is_empty():
+		return
+	mat.set_shader_parameter("ps_a", photo_tiles[0]["tex"])
+	mat.set_shader_parameter("ps_b", photo_tiles[mini(3, photo_tiles.size() - 1)]["tex"])
+	mat.set_shader_parameter("ps_size", (photo_tiles[0]["rect"] as Rect2).size)
+
+
+var cutout_shader: Shader
+
+
+func lit_cutout_material(tex: Texture2D) -> ShaderMaterial:
+	# one shader for every litter cut-out (compiled once), one material per picture
+	if cutout_shader == null:
+		cutout_shader = Shader.new()
+		cutout_shader.code = LIT_CUTOUT_SHADER % LOOK_GLSL
+	var m := ShaderMaterial.new()
+	m.shader = cutout_shader
+	m.set_shader_parameter("tex", tex)
+	_look_params(m)
+	return m
+
+
 func _build_lit_photos(photo_tiles: Array) -> void:
 	for t in photo_tiles:
 		var r: Rect2 = t["rect"]
-		var mat := _shader_mat(LIT_PHOTO_SHADER % LOOK_GLSL)
+		var mat := _shader_mat(LIT_PHOTO_SHADER % (LOOK_GLSL + SAND_GLSL))
 		mat.set_shader_parameter("photo", t["tex"])
+		mat.set_shader_parameter("content", photo_content)
 		_look_params(mat)
+		_sand_params(mat, photo_tiles)
 		var mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
 		pm.size = r.size
