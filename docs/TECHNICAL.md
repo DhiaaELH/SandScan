@@ -282,13 +282,31 @@ Speed estimates use these figures:
     docstring). A new scene only has to keep this protocol, plus the camera footprint in metres.
 - **Brains:** `fomo:`, `fomo-int8:`, `yolo:`, `serial:` (real ESP32), `tcp:` (QEMU). Adding
   `@devkit|@cam|@s3|@pi` makes a brain answer at that card's estimated speed (from `boards.json`).
-- **Launcher:** `live_cards.ps1` starts the server with the 5 current card options, then Godot.
+- **`opt:<ID>` brains** run any option of `docs/TESTING_OPTIONS.md` through `test_bench.make()`: same
+  models, settings and chip-exact maths (checked: identical detections to `test_bench.py` on test pictures
+  for all 16 options). Each tile is resized to 640 px like the test pictures. The answer is delayed to the
+  card's estimated time: detector time per tile, plus classifier time (two-step) or ~80 ms of WiFi (helper)
+  per close-up (`test_bench.card_ms`). Laptop and Jetson answer at real PC GPU time. C1/C3 share D1/D2's
+  loaded models. YOLO options (P1, L1, J1) also send each piece's outline (`poly`, simplified mask polygon
+  in camera-picture fractions), drawn filled in the AI camera view. Chip options only give a position
+  (circle) and send `score = -1` (no score).
+- **Launcher:** `live_cards.ps1` stops any leftover `brain_server.py` on port 5555, then starts a fresh one
+  (hidden, log in `runs/sim/brain_server.log`) with all 16 options, waits until port 5555 listens, and
+  opens Godot (`Start-Process` + `WaitForExit`, because `& godot` returns at once). If the server fails, the
+  launcher shows its last messages and stays open. For a second test copy: `brain_server.py --port 5556`
+  and `godot --path sim/beach_sim -- --port 5556` (also `--demo --seconds 30 --brain 2`: autopilot +
+  screenshots in `runs/sim/shots`).
+- **Cards and options:** the hello reply gives each brain a `card` and `card_name`. Keys 1–9 pick the card
+  (by key position, so AZERTY and the numpad work), and O cycles that card's options. Switching rebuilds the
+  same litter layout (`beach_seed`), so every option starts with a fresh, comparable score; N makes a new
+  beach.
 
   | Keys | Action |
   |---|---|
-  | 1–5 | switch card |
+  | 1–6 | switch card (the list is shown at the top left) |
+  | O | next option of this card (e.g. DevKit: alone → two-step → laptop helper) |
   | WASD / R F / Q E | fly |
-  | P | autopilot |
+  | P | autopilot on / off (any flying key also stops it) |
   | M | show the real litter |
   | N | new litter |
   | Tab | big camera view |

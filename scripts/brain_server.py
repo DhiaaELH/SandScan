@@ -8,6 +8,8 @@ Brains (choose with --brains, switch live in the sim with keys 1..9):
   serial:<COM port>        the REAL ESP32 over USB (firmware/litter_fomo, PC-link mode)
   tcp:<host>:<port>        the EMULATED ESP32 (QEMU started with -serial tcp::<port>,server)
   yolo:<weights.pt>        YOLO on the GPU (reference "big brain")
+  opt:<ID>                 any option of docs/TESTING_OPTIONS.md (D1..D3, C1..C4, S1..S5, P1, P2, L1, J1): the same
+                           models, settings and chip-exact maths as scripts/test_bench.py, at the card's speed
 Add @devkit / @cam / @s3 / @pi to any brain to make it answer at that card's (estimated) speed, taken from
 runs/benchmark/boards.json, e.g.  devkit=fomo-int8:runs/fomo/devkit_mnv4s050_96_stem16_kd@devkit
 
@@ -16,6 +18,7 @@ Example:
 
 Protocol (little endian):  client -> [u32 header_len][header JSON][raw RGB bytes]
                            server -> [u32 len][JSON reply]
+Each detection: {cls, name, x, y, score} in camera-picture fractions; YOLO options add "poly" (the outline).
 """
 import argparse
 import json
@@ -123,6 +126,86 @@ class YoloBrain:
         return out
 
 
+CARD_NAMES = dict(devkit="ESP32 DevKit V1", cam="ESP32-CAM", s3="ESP32-S3", pi="Pi Zero 2 W", laptop="Laptop GPU",
+                  jetson="Jetson Orin Nano")
+
+
+def bench_rows():
+    """Latest chip-exact scores per option from runs/test_bench/results.md: id -> (finds, names, fa, time)."""
+    rows = {}
+    f = ROOT / "runs" / "test_bench" / "results.md"
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            c = [x.strip() for x in line.split("|")]
+            if len(c) > 8 and c[8] == "math=chip":
+                rows[c[1]] = (c[3], c[4], c[5], c[6])
+    return rows
+
+
+class OptionBrain:
+    """Any option of docs/TESTING_OPTIONS.md (scripts/test_bench.py), e.g. opt:D2 = DevKit two-step.
+    Same models, settings and chip-exact maths as the test scores; answers at the card's estimated speed,
+    including the close-ups each picture needs (two-step: classifier runs, helper: WiFi sends)."""
+    _shared = {}      # C1 = D1 and C3 = D2: load the models only once
+
+    def __init__(self, opt):
+        import argparse as ap
+        import os
+        os.environ["TFLITE_REF"] = "1"      # chip-exact int8 maths, as in the test scores
+        import test_bench as tb
+        self.tb, self.opt = tb, opt
+        self.card, label, self.kind, parts = tb.OPTIONS[opt]
+        if self.kind == "yoloe":
+            raise ValueError("reference model only, not a card option")
+        key = (self.kind, tuple(sorted(parts.items())))
+        if key not in OptionBrain._shared:
+            OptionBrain._shared[key] = tb.make(opt, ap.Namespace(math="chip", threshold=None, tiles=1))
+        self.pred = OptionBrain._shared[key]
+        self.run_name = Path(parts.get("det") or parts.get("w")).name
+        self.card_name = CARD_NAMES[self.card]
+        self.n = 0
+        self.last_target = None
+        self.chip_ms = 0.0
+        r = bench_rows().get(opt)
+        test = f" | test: finds {r[0]}%, names {r[1]}%, false alarms {r[2]}/100 m2" if r else ""
+        if self.card == "jetson":
+            speed = " | Jetson ~12-18 ms per picture (estimated); here: real PC GPU time"
+        elif self.card == "laptop":
+            speed = " | real PC GPU time"
+        else:
+            speed = f" | {r[3]} per picture on the card (estimated)" if r else ""
+        self.info = f"{opt} {self.card_name}: {label}{test}{speed}"
+
+    def infer(self, tiles):
+        out, items = [], 0
+        for t in tiles:
+            interp = cv2.INTER_AREA if t.shape[0] >= 640 else cv2.INTER_LINEAR
+            t640 = cv2.resize(t, (640, 640), interpolation=interp)    # the scale the test pictures have
+            self.n += 1
+            pipe = getattr(self.pred, "pipe", None)
+            if pipe is not None:
+                pipe.cache.clear()           # close-up cache is per picture
+            dets = self.pred(t640, f"sim{self.n}")
+            if self.kind in ("two", "helper"):
+                items += self.pred.items[-1]
+                self.pred.items.clear()
+            # YOLO options also give the outline of each piece; the chip options only a position (score -1: none)
+            polys = getattr(self.pred, "last_polys", None) if self.kind == "yolo" else None
+            if polys is not None and len(polys) == len(dets):
+                out.append([(int(c), float(x) / 640, float(y) / 640, -1.0, [[px / 640, py / 640] for px, py in poly])
+                            for (c, x, y), poly in zip(dets, polys)])
+            else:
+                out.append([(int(c), float(x) / 640, float(y) / 640, -1.0) for c, x, y in dets])
+        # time on the real card: one detector run per tile + one classifier run / WiFi send per close-up
+        base, one = self.tb.card_ms(self.opt, 0), self.tb.card_ms(self.opt, 1)
+        if base is None or self.card in ("laptop", "jetson"):
+            self.last_target = None
+        else:
+            self.last_target = len(tiles) * base + items * (one - base)
+            self.chip_ms = self.last_target
+        return out
+
+
 BOARD_NAMES = dict(devkit="ESP32 DevKit V1", cam="ESP32-CAM", s3="ESP32-S3 cam board", pi="Raspberry Pi Zero 2 W")
 
 
@@ -157,6 +240,8 @@ def _make_brain(spec):
         return Esp32Brain(spec)
     if kind == "yolo":
         return YoloBrain(arg)
+    if kind == "opt":
+        return OptionBrain(arg)
     raise ValueError(spec)
 
 
@@ -212,7 +297,8 @@ def main():
                 hl = struct.unpack("<I", recv_exact(conn, 4))[0]
                 hdr = json.loads(recv_exact(conn, hl))
                 if hdr.get("cmd") == "hello":
-                    reply = dict(brains=[dict(name=n, info=brains[n].info) for n in names])
+                    reply = dict(brains=[dict(name=n, info=brains[n].info, card=getattr(brains[n], "card", n),
+                                              card_name=getattr(brains[n], "card_name", n)) for n in names])
                 else:
                     w, h = hdr["w"], hdr["h"]
                     img = np.frombuffer(recv_exact(conn, w * h * 3), np.uint8).reshape(h, w, 3)
@@ -222,15 +308,21 @@ def main():
                     t0 = time.time()
                     per_tile = brain.infer(tiles)
                     ms = (time.time() - t0) * 1000
-                    if brain.tile_ms:     # behave like the real card: answer only after its (estimated) time
+                    target = getattr(brain, "last_target", None)        # option brains: per-picture estimate
+                    if target is None and brain.tile_ms:
                         target = brain.tile_ms * len(tiles)
+                    if target:     # behave like the real card: answer only after its (estimated) time
                         time.sleep(max(0.0, target - ms) / 1000)
                         ms = max(ms, target)
                         brain.chip_ms = target
                     dets = []
                     for (bx, by, bw, bh), td in zip(boxes, per_tile):
-                        for c, x, y, s in td:
-                            dets.append(dict(cls=c, name=NAMES[c], x=bx + x * bw, y=by + y * bh, score=round(s, 3)))
+                        for item in td:
+                            c, x, y, s = item[:4]
+                            d = dict(cls=c, name=NAMES[c], x=bx + x * bw, y=by + y * bh, score=round(s, 3))
+                            if len(item) > 4 and item[4]:      # outline (YOLO), in camera-picture fractions
+                                d["poly"] = [[round(bx + px * bw, 4), round(by + py * bh, 4)] for px, py in item[4]]
+                            dets.append(d)
                     reply = dict(brain=name, info=brain.info, tiles=n, ms=round(ms, 1),
                                  chip_ms=round(getattr(brain, "chip_ms", 0.0), 1), dets=dets)
                 data = json.dumps(reply).encode()

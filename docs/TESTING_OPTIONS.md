@@ -18,7 +18,9 @@ bit-exact with TensorFlow Lite Micro).
 
 **Status:**
 - 🟢 **fw:** built into the ESP32 program and verified in the emulator.
-- 🔵 **sim:** selectable in the current 3D simulation prototype.
+- 🔵 **sim:** selectable in the current 3D simulation prototype (`live_cards.ps1`: keys 1–6 = card,
+  O = next option). The simulation runs the same models and settings as `test_bench.py`, and answers at
+  each card's estimated speed.
 - ⚪ **PC:** scored on the PC only.
 
 ## 1. ESP32 DevKit V1 ($4–6, 116 KB fast memory, no camera)
@@ -26,34 +28,34 @@ bit-exact with TensorFlow Lite Micro).
 | ID | Option | Finds | Names | False alarms | Time | Memory | Status |
 |---|---|---|---|---|---|---|---|
 | D1 | Detector alone (small grid detector) | 72.3 | 40.6 | 28.5 | ~0.37 s | 94.6 KB | 🟢 fw · 🔵 sim |
-| D2 | **Two-step on chip** (finds, then the slim classifier names) | 74.0 | 55.3 | 12.9 | ~0.8 s | 97.7 KB (shared) | 🟢 fw (25/25 identical to the PC) |
-| D3 | **Finds → laptop names** (positions sent to the laptop) | 75.5 | **66.8** | **9.7** | ~0.5 s + laptop | 94.6 KB | 🟢 fw (25/25 identical) |
+| D2 | **Two-step on chip** (finds, then the slim classifier names) | 74.0 | 55.3 | 12.9 | ~0.8 s | 97.7 KB (shared) | 🟢 fw (25/25 identical to the PC) · 🔵 sim |
+| D3 | **Finds → laptop names** (positions sent to the laptop) | 75.5 | **66.8** | **9.7** | ~0.5 s + laptop | 94.6 KB | 🟢 fw (25/25 identical) · 🔵 sim |
 
 ## 2. ESP32-CAM ($6–10, camera + WiFi, 4 MB slow external memory)
 
 | ID | Option | Finds | Names | False alarms | Time | Memory | Status |
 |---|---|---|---|---|---|---|---|
 | C1 | Same detector as the DevKit | 72.3 | 40.6 | 28.5 | ~0.37 s | 94.6 KB fast | 🟢 fw · 🔵 sim |
-| C2 | Bigger detector (only fits slow memory) | 75.0 | 54.5 | 16.8 | ~3.9 s, too slow to fly | 182.5 KB PSRAM | 🟢 fw |
-| C3 | Two-step on chip | 74.0 | 55.3 | 12.9 | ~0.8 s | 97.7 KB fast | 🟢 fw |
-| C4 | **Finds → laptop names** (the CAM keeps the picture, cuts the close-ups and sends ~63 KB per picture) | 75.5 | **66.8** | **9.7** | ~0.5 s + WiFi | 94.6 KB fast + picture in PSRAM | 🟢 fw over serial (22/25 identical; WiFi to do) |
+| C2 | Bigger detector (only fits slow memory) | 75.0 | 54.5 | 16.8 | ~3.9 s, too slow to fly | 182.5 KB PSRAM | 🟢 fw · 🔵 sim |
+| C3 | Two-step on chip | 74.0 | 55.3 | 12.9 | ~0.8 s | 97.7 KB fast | 🟢 fw · 🔵 sim |
+| C4 | **Finds → laptop names** (the CAM keeps the picture, cuts the close-ups and sends ~63 KB per picture) | 75.5 | **66.8** | **9.7** | ~0.5 s + WiFi | 94.6 KB fast + picture in PSRAM | 🟢 fw over serial (22/25 identical; WiFi to do) · 🔵 sim |
 
 ## 3. ESP32-S3 camera board ($10–15, ~240 KB fast memory + 8 MB PSRAM)
 
 | ID | Option | Finds | Names | False alarms | Time | Memory | Status |
 |---|---|---|---|---|---|---|---|
 | S1 | Medium detector | 75.0 | 54.5 | 16.8 | ~0.18 s | 182.6 KB fast | 🟢 fw · 🔵 sim |
-| S2 | Large detector (slow memory) | 77.5 | 58.6 | 17.5 | ~1.0 s | 296.6 KB PSRAM | 🟢 fw |
-| S3 | **Two-step on chip** | 72.7 | 56.5 | **9.1** | ~0.24 s | 187.0 KB fast (shared) | 🟢 fw (25/25 identical) |
-| S4 | Two-step, bigger classifier | 75.9 | 60.2 | 12.9 | ~1.1 s | 257.8 KB PSRAM | ⚪ PC (classifier fits PSRAM only) |
-| S5 | **Finds → laptop names** | 76.2 | **66.5** | 11.6 | ~0.28 s + WiFi | 182.6 KB fast | 🟢 fw (same build as C4) |
+| S2 | Large detector (slow memory) | 77.5 | 58.6 | 17.5 | ~1.0 s | 296.6 KB PSRAM | 🟢 fw · 🔵 sim |
+| S3 | **Two-step on chip** | 72.7 | 56.5 | **9.1** | ~0.24 s | 187.0 KB fast (shared) | 🟢 fw (25/25 identical) · 🔵 sim |
+| S4 | Two-step, bigger classifier | 75.9 | 60.2 | 12.9 | ~1.1 s | 257.8 KB PSRAM | ⚪ PC (classifier fits PSRAM only) · 🔵 sim |
+| S5 | **Finds → laptop names** | 76.2 | **66.5** | 11.6 | ~0.28 s + WiFi | 182.6 KB fast | 🟢 fw (same build as C4) · 🔵 sim |
 
 ## 4. Raspberry Pi Zero 2 W ($15)
 
 | ID | Option | Finds | Names | False alarms | Outlines | Time | Status |
 |---|---|---|---|---|---|---|---|
 | P1 | **YOLO nano with outlines** (best card working alone) | **83.8** | **75.2** | **8.4** | ✅ | ~0.22 s | ⚪ PC · 🔵 sim |
-| P2 | Large grid detector (very fast, no outlines) | 77.5 | 58.6 | 17.5 | ❌ | ~12 ms | ⚪ PC |
+| P2 | Large grid detector (very fast, no outlines) | 77.5 | 58.6 | 17.5 | ❌ | ~12 ms | ⚪ PC · 🔵 sim |
 
 ## 5. Laptop with graphics card (ground station / after the flight)
 
@@ -66,7 +68,7 @@ bit-exact with TensorFlow Lite Micro).
 
 | ID | Option | Finds | Names | False alarms | Time (estimated) | Status |
 |---|---|---|---|---|---|---|
-| J1 | Jetson Orin Nano Super (~$250): YOLO26 medium with outlines | **86.9** | **78.3** | **2.6** | ~12–18 ms (15 ms on our laptop GPU) | ⚪ PC (model trained on our data) |
+| J1 | Jetson Orin Nano Super (~$250): YOLO26 medium with outlines | **86.9** | **78.3** | **2.6** | ~12–18 ms (15 ms on our laptop GPU) | ⚪ PC (model trained on our data) · 🔵 sim |
 | J2 | Raspberry Pi 5 + AI HAT+ (~$150): runs L1 | 85.8 | 78.0 | 3.9 | ~15–30 ms | estimate only |
 | R1 | Real ESP32 boards over USB | | | | | needs the boards (`chip_link_test.py --serial COMx`) |
 

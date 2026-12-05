@@ -52,9 +52,13 @@ BOARD_NAMES = dict(devkit="ESP32 DevKit V1", cam="ESP32-CAM", s3="ESP32-S3 cam b
 RADIO_MS_PER_CROP = 80.0   # helper: one 160x160 RGB close-up (77 KB) over ESP32 WiFi at ~1 MB/s
 
 
+_BOARDS = []
+
+
 def board_row(model, card, kind):
-    rows = json.loads((ROOT / "runs/benchmark/boards.json").read_text(encoding="utf-8"))
-    for r in rows:
+    if not _BOARDS:
+        _BOARDS.extend(json.loads((ROOT / "runs/benchmark/boards.json").read_text(encoding="utf-8")))
+    for r in _BOARDS:
         if r["model"] == Path(model).name and r["board"] == BOARD_NAMES.get(card) and r["kind"] == kind:
             return r
     return None
@@ -150,6 +154,15 @@ class YoloPred:
         for (x0, y0, x1, y1), c in zip(r.boxes.xyxy.tolist(), r.boxes.cls.tolist()):
             c = int(c) if self.map is None else self.map[int(c)]
             out.append((c, (x0 + x1) / 2, (y0 + y1) / 2))
+        # outline of each piece (same order as out), simplified to a few dozen points, in image pixels
+        self.last_polys = []
+        if r.masks is not None:
+            import cv2
+            import numpy as np
+            for xy in r.masks.xy:
+                if len(xy) >= 3:
+                    xy = cv2.approxPolyDP(np.asarray(xy, np.float32).reshape(-1, 1, 2), 1.5, True).reshape(-1, 2)
+                self.last_polys.append(np.round(xy, 1).tolist())
         return out
 
 
@@ -207,6 +220,27 @@ def score(pred, cell):
     return res
 
 
+def card_ms(opt, items=0.0, tiles=1):
+    """Estimated time per picture on the real card, in ms (None if unknown).
+    items = close-ups named in this picture (two-step: classifier runs, helper: WiFi sends)."""
+    card, _, kind, p = OPTIONS[opt]
+    if kind in ("fomo", "two", "helper"):
+        d = board_row(p["det"], card, "fomo")
+        if d is None:
+            return None
+        t = d["time_ms"] * tiles ** 2
+        if kind == "two":
+            c = board_row(p["cls"], card, "cls")
+            t += items * (c["time_ms"] if c else 0)
+        if kind == "helper":
+            t += items * RADIO_MS_PER_CROP
+        return t
+    if kind == "yolo":
+        d = board_row(p["w"], card, "yolo")
+        return d["time_ms"] if d else None
+    return None
+
+
 def speed_memory(opt, pred):
     card, _, kind, p = OPTIONS[opt]
     import numpy as np
@@ -214,18 +248,15 @@ def speed_memory(opt, pred):
         d = board_row(p["det"], card, "fomo")
         if d is None:
             return "-", "-"
-        t = d["time_ms"] * (getattr(pred, "tiles", 1) ** 2)
         mem = d["memory"]["arena_kb"] if d.get("memory") else None
         where = d["memory"]["where"] if d.get("memory") else ""
         items = float(np.mean(pred.items)) if getattr(pred, "items", None) else 0
+        t = card_ms(opt, items, getattr(pred, "tiles", 1))
         if kind == "two":
             c = board_row(p["cls"], card, "cls")
-            t += items * (c["time_ms"] if c else 0)
             if c and c.get("memory") and mem:
                 mem = max(mem, c["memory"]["arena_kb"])
                 where += " " + c["memory"]["where"]      # PSRAM if either model needs it
-        if kind == "helper":
-            t += items * RADIO_MS_PER_CROP
         txt_t = f"~{t:.0f} ms" + (f" ({items:.1f} close-ups)" if kind != "fomo" else "")
         txt_m = f"{mem} KB {'PSRAM' if 'PSRAM' in where else 'fast'}" if mem else "-"
         return txt_t, txt_m

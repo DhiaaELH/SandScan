@@ -13,3 +13,6 @@
 | P2 | Pi Zero large grid detector | 77.5 | 58.6 | 17.5 | ~12 ms | - | math=chip |
 | L1 | Laptop YOLO small (outlines) | 85.8 | 78.0 | 3.9 | ~6 ms | - | math=chip |
 | J1 | Jetson tier YOLO medium (outlines) | 86.9 | 78.3 | 2.6 | Jetson: see README | - | math=chip |
+| C1 | ESP32-CAM small detector | 72.3 | 40.6 | 28.5 | ~373 ms | 94.6 KB fast | math=chip |
+| C3 | ESP32-CAM two-step on chip | 74.0 | 55.3 | 12.9 | ~825 ms (1.3 close-ups) | 95.4 KB fast | math=chip |
+| C4 | ESP32-CAM finds -> laptop names | 75.5 | 66.8 | 9.7 | ~476 ms (1.3 close-ups) | 94.6 KB fast | math=chip |

@@ -5,7 +5,8 @@ extends Node3D
 ## and the simulation scores it automatically because it knows where every piece was placed.
 ##
 ## Start the brain server first:  python scripts/brain_server.py --brains "..."
-## Keys: W/S/A/D move, R/F up/down, Q/E turn, 1-9 choose brain, P autopilot survey, Tab big AI view,
+## Keys: W/S/A/D move, R/F up/down, Q/E turn, 1-9 choose card, O next option of that card,
+##       P autopilot survey on/off, Tab big AI view,
 ##       M markers on/off, N new beach, +/- autopilot speed, H help, Esc quit
 
 const ASSETS_REL := "../../data/sim_assets/test"
@@ -46,11 +47,15 @@ var show_markers := true
 
 # brain link
 var tcp := StreamPeerTCP.new()
+var brain_port := 5555           # command line: -- --port 5556
 var connected := false
 var waiting := false
 var reply_len := -1
-var brains := []                 # [{name, info}]
+var brains := []                 # [{name, info, card, card_name}]
 var brain_idx := 0
+var card_ids := []               # cards in server order (keys 1..9); each card has 1+ options (key O)
+var card_choice := {}            # card -> last chosen option index
+var beach_seed := 0              # same seed = same litter layout (fair comparison between options)
 var last_reply := {}
 var capture_xform: Transform3D
 var last_dets := []
@@ -79,9 +84,12 @@ func _ready() -> void:
 	_build_sea()
 	_build_drone()
 	_build_hud()
-	_scatter_litter(N_LITTER)
-	tcp.connect_to_host("127.0.0.1", 5555)
+	beach_seed = randi()
+	_fresh_beach()
 	var a := OS.get_cmdline_user_args()
+	if a.has("--port"):
+		brain_port = int(a[a.find("--port") + 1])
+	tcp.connect_to_host("127.0.0.1", brain_port)
 	demo = a.has("--demo")
 	if a.has("--seconds"):
 		demo_len = float(a[a.find("--seconds") + 1])
@@ -196,6 +204,13 @@ void fragment() {
 	sea.material_override = mat
 	sea.position = Vector3(beach["width_m"] / 2.0, -0.04, -80.0 + 0.6)
 	add_child(sea)
+
+
+func _fresh_beach() -> void:
+	# litter layout from beach_seed: the same seed rebuilds the same beach with a fresh score
+	seed(beach_seed)
+	_scatter_litter(N_LITTER)
+	randomize()
 
 
 func _scatter_litter(n: int) -> void:
@@ -327,6 +342,12 @@ func _process(delta: float) -> void:
 func _fly(delta: float) -> void:
 	var move := Vector3.ZERO
 	var climb := 0.0
+	# any flying key takes the controls back from the autopilot
+	if autopilot and not demo:
+		for key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_R, KEY_F, KEY_Q, KEY_E]:
+			if Input.is_key_pressed(key):
+				autopilot = false
+				break
 	if autopilot and wp_i < waypoints.size():
 		var to := waypoints[wp_i] - drone.global_position
 		if to.length() < 0.2:
@@ -359,8 +380,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: int = event.keycode
-	if k >= KEY_1 and k <= KEY_9 and k - KEY_1 < brains.size():
-		brain_idx = k - KEY_1
+	# digits by key POSITION, so they also work on AZERTY keyboards (where 1..9 need Shift) and the numpad
+	var digit := -1
+	var pk: int = event.physical_keycode
+	if pk >= KEY_1 and pk <= KEY_9:
+		digit = pk - KEY_1
+	elif k >= KEY_KP_1 and k <= KEY_KP_9:
+		digit = k - KEY_KP_1
+	elif k >= KEY_1 and k <= KEY_9:
+		digit = k - KEY_1
+	if digit >= 0:
+		if digit < card_ids.size():
+			var c: String = card_ids[digit]
+			_select(card_choice.get(c, _options_of(c)[0]))
+	elif k == KEY_O:
+		if not brains.is_empty():
+			var opts := _options_of(_card_of(brain_idx))
+			_select(opts[(opts.find(brain_idx) + 1) % opts.size()])
 	elif k == KEY_TAB:
 		big_view = not big_view
 		_layout_hud()
@@ -368,9 +404,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		show_markers = not show_markers
 		marker_root.visible = show_markers
 	elif k == KEY_N:
-		_scatter_litter(N_LITTER)
+		beach_seed = randi()
+		_fresh_beach()
 	elif k == KEY_P:
-		_start_autopilot()
+		if autopilot:
+			autopilot = false
+		else:
+			_start_autopilot()
 	elif k == KEY_EQUAL or k == KEY_KP_ADD:
 		ap_speed = min(ap_speed + 0.5, 6.0)
 	elif k == KEY_MINUS or k == KEY_KP_SUBTRACT:
@@ -400,6 +440,37 @@ func _start_autopilot() -> void:
 	autopilot = true
 
 
+# ---------------------------------------------------------------------------------------- cards / options
+func _card_of(i: int) -> String:
+	return str(brains[i].get("card", brains[i]["name"]))
+
+
+func _options_of(c: String) -> Array:
+	var r := []
+	for i in brains.size():
+		if _card_of(i) == c:
+			r.append(i)
+	return r
+
+
+func _rebuild_cards() -> void:
+	card_ids.clear()
+	for i in brains.size():
+		if not card_ids.has(_card_of(i)):
+			card_ids.append(_card_of(i))
+
+
+func _select(i: int) -> void:
+	# switch card/option; the same beach is rebuilt so every option starts with a fresh, comparable score
+	if i == brain_idx or i < 0 or i >= brains.size():
+		return
+	brain_idx = i
+	card_choice[_card_of(i)] = i
+	last_reply = {}
+	last_dets = []
+	_fresh_beach()
+
+
 # ---------------------------------------------------------------------------------------- brain link
 func _footprint() -> float:
 	return 2.0 * ai_cam.global_position.y * tan(deg_to_rad(CAM_FOV / 2.0))
@@ -413,7 +484,7 @@ func _brain_link() -> void:
 		waiting = false
 		if Engine.get_process_frames() % 120 == 0:
 			tcp = StreamPeerTCP.new()
-			tcp.connect_to_host("127.0.0.1", 5555)
+			tcp.connect_to_host("127.0.0.1", brain_port)
 		return
 	if st != StreamPeerTCP.STATUS_CONNECTED:
 		return
@@ -434,6 +505,7 @@ func _brain_link() -> void:
 				if r.has("brains"):
 					brains = r["brains"]
 					brain_idx = clampi(brain_idx, 0, max(brains.size() - 1, 0))
+					_rebuild_cards()
 				else:
 					last_reply = r
 					last_dets = r.get("dets", [])
@@ -595,7 +667,7 @@ func _build_hud() -> void:
 	stats_label = _label(18)
 	hud.add_child(stats_label)
 	help_label = _label(15)
-	help_label.text = "W/S/A/D move   R/F up/down   Q/E turn   Shift fast\n1-9 choose AI brain   P autopilot survey   +/- autopilot speed\nTab big AI view   M markers   N new beach   H help   Esc quit"
+	help_label.text = "W/S/A/D move   R/F up/down   Q/E turn   Shift fast\n1-9 choose card   O next option of this card (same beach, fresh score)\nP autopilot on/off (or any flying key)   +/- autopilot speed\nTab big AI view   M markers   N new beach   H help   Esc quit"
 	hud.add_child(help_label)
 	_layout_hud()
 
@@ -634,9 +706,22 @@ func _draw_overlay() -> void:
 	for d in last_dets:
 		var p := Vector2(d["x"] * s.x, d["y"] * s.y)
 		var c: Color = CLASS_COLORS[int(d["cls"])]
-		overlay.draw_arc(p, 16.0, 0, TAU, 24, c, 3.0)
-		overlay.draw_string(font, p + Vector2(18, -6), "%s %.2f" % [d["name"], d["score"]],
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c)
+		var poly: Array = d.get("poly", [])
+		if poly.size() >= 3:
+			# YOLO cards: the outline of the piece, closed polygon
+			var pts := PackedVector2Array()
+			for q in poly:
+				pts.append(Vector2(float(q[0]) * s.x, float(q[1]) * s.y))
+			if not Geometry2D.triangulate_polygon(pts).is_empty():     # see-through fill (skips broken shapes)
+				overlay.draw_colored_polygon(pts, Color(c, 0.4))
+			pts.append(pts[0])
+			overlay.draw_polyline(pts, c, 2.5, true)
+		else:
+			# chip cards: only a position (grid detector), drawn as a circle
+			overlay.draw_arc(p, 16.0, 0, TAU, 24, c, 3.0)
+		var sc := float(d["score"])
+		var label: String = d["name"] if sc < 0.0 else "%s %.2f" % [d["name"], sc]
+		overlay.draw_string(font, p + Vector2(18, -6), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c)
 	overlay.draw_string(font, Vector2(8, s.y - 10), "AI camera (what the brain sees)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 
 
@@ -686,9 +771,19 @@ func _update_hud() -> void:
 	var c := _counts()
 	var recall: float = float(c["found"]) / max(c["seen"], 1)
 	var precision: float = float(c["found"]) / max(c["found"] + c["fa"], 1)
-	var brain_txt := "NOT CONNECTED - start scripts/brain_server.py"
+	var brain_txt := "NOT CONNECTED - the AI helper is not running (start the simulation with live_cards.ps1)"
 	if connected and not brains.is_empty():
-		brain_txt = "[%d] %s" % [brain_idx + 1, brains[brain_idx]["info"]]
+		var cur := _card_of(brain_idx)
+		var cards := PackedStringArray()
+		for j in card_ids.size():
+			var nm := str(brains[_options_of(card_ids[j])[0]].get("card_name", card_ids[j]))
+			cards.append(("[%d %s]" if card_ids[j] == cur else "%d %s") % [j + 1, nm])
+		var opts := PackedStringArray()
+		for i in _options_of(cur):
+			opts.append(("[%s]" if i == brain_idx else "%s") % brains[i]["name"])
+		var more := "   (O = next option)" if opts.size() > 1 else ""
+		brain_txt = "cards: %s\noptions: %s%s\n%s" % ["  ".join(cards), "  ".join(opts), more,
+			str(brains[brain_idx]["info"]).replace(" | ", "\n")]
 	var alt := drone.global_position.y
 	var fpm := _footprint()
 	var scale_ok := "OK" if abs(fpm / 1.4 - round(fpm / 1.4)) < 0.3 else "between tile sizes"
