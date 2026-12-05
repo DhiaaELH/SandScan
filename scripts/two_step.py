@@ -46,6 +46,41 @@ def blobs(prob, thr):
     return out
 
 
+def resize_chip(src, out):
+    """The exact shrink/enlarge the ESP32 firmware does (main.cc ResizeInto): one step, separable,
+    area average when shrinking, bilinear (pixel-centre aligned) when enlarging. Float32, round half up."""
+    side = src.shape[0]
+    w = np.zeros((out, side), np.float32)
+    if side >= out:
+        sc = side / out
+        for o in range(out):
+            a, b = o * sc, (o + 1) * sc
+            for i in range(int(np.floor(a)), min(int(np.ceil(b)), side)):
+                w[o, i] = (min(b, i + 1) - max(a, i)) / sc
+    else:
+        for o in range(out):
+            x = (o + 0.5) * side / out - 0.5
+            x0 = int(np.floor(x))
+            f = x - x0
+            w[o, min(max(x0, 0), side - 1)] += 1 - f
+            w[o, min(max(x0 + 1, 0), side - 1)] += f
+    f = src.astype(np.float32)
+    rows = np.einsum("oi,ijc->ojc", w, f)
+    res = np.einsum("pj,ojc->opc", w, rows)
+    return np.floor(res + 0.5).clip(0, 255).astype(np.uint8)
+
+
+def crop_box(img, cx, cy, side):
+    h, w = img.shape[:2]
+    side = int(min(max(side, 24), w, h))
+    x0 = int(np.clip(np.floor(cx - side / 2 + 0.5), 0, w - side))
+    y0 = int(np.clip(np.floor(cy - side / 2 + 0.5), 0, h - side))
+    return x0, y0, side
+
+
+CHIP_CROP = False   # True: crops made exactly like the firmware (resize_chip) instead of OpenCV
+
+
 def crop(img, cx, cy, side):
     h, w = img.shape[:2]
     side = int(min(max(side, 24), w, h))
@@ -71,7 +106,11 @@ class Pipeline:
     def cls_prob(self, key, img, cx, cy, side):
         k = (key, round(cx), round(cy), round(side))
         if k not in self.cache:
-            c = cv2.resize(crop(img, cx, cy, side), (self.csize, self.csize), interpolation=cv2.INTER_AREA)
+            if CHIP_CROP:
+                x0, y0, sd = crop_box(img, cx, cy, side)
+                c = resize_chip(img[y0:y0 + sd, x0:x0 + sd], self.csize)
+            else:
+                c = cv2.resize(crop(img, cx, cy, side), (self.csize, self.csize), interpolation=cv2.INTER_AREA)
             lg = self.cls(torch.from_numpy(c.astype(np.float32))[None].permute(0, 3, 1, 2))[0]
             self.cache[k] = torch.softmax(lg.float(), 0).numpy()   # [Background, 7 materials (fomo.NAMES order)]
         return self.cache[k]
@@ -131,7 +170,24 @@ def false_alarms(pipe, thr, f, bg, mode, size):
     return 100.0 * n_fa / max(area, 1e-6)
 
 
+def check_chip_crop():
+    """Score the test split with the firmware's crop method and the settings already chosen in two_step.json."""
+    global CHIP_CROP
+    CHIP_CROP = True
+    test = load_split("test")
+    for row in json.loads((ROOT / "runs" / "benchmark" / "two_step.json").read_text(encoding="utf-8")):
+        det, cls = f"runs/fomo/{row['detector']}", f"runs/cls/{row['classifier']}"
+        pipe = Pipeline(det, cls)
+        st = row["settings"]
+        pt = [pipe.det_prob(img) for _, img, _ in test]
+        r = score(pipe, test, pt, st["threshold"], st["crop_factor"], st["bg_reject"], st["mode"], 640 / (pipe.dsize // 8))
+        print(f"{row['board']}: firmware crops -> names {r['class']} finds {r['litter']} | "
+              f"OpenCV crops -> names {row['two_step']['class']} finds {row['two_step']['litter']}", flush=True)
+
+
 def main():
+    if "--chip-crop" in sys.argv:
+        return check_chip_crop()
     val, test = load_split("valid"), load_split("test")
     rows = []
     for board, det_run, cls_run in COMBOS:

@@ -24,7 +24,7 @@ import two_step as ts  # noqa: E402
 from train_classifier import load as load_cls  # noqa: E402
 
 BIG_CLS = "runs/cls/teacher_convnext_tiny_160/best.pt"
-DEV = "cuda" if torch.cuda.is_available() else "cpu"
+DEV = "cuda" if torch.cuda.is_available() and torch.cuda.device_count() > 0 else "cpu"
 
 
 class FloatCls:

@@ -55,8 +55,12 @@ class TFLiteModel(torch.nn.Module):
 
     def __init__(self, path):
         super().__init__()
-        from ai_edge_litert.interpreter import Interpreter
-        self.it = Interpreter(model_path=str(path))
+        import os
+        from ai_edge_litert.interpreter import Interpreter, OpResolverType
+        # TFLITE_REF=1: plain reference kernels = bit-exact with TensorFlow Lite Micro on the ESP32 (slower);
+        # default: the PC's fast XNNPACK kernels, which round slightly differently at a few edge cells
+        kind = OpResolverType.BUILTIN_REF if os.environ.get("TFLITE_REF") == "1" else OpResolverType.AUTO
+        self.it = Interpreter(model_path=str(path), experimental_op_resolver_type=kind)
         self.it.allocate_tensors()
         self.inp = self.it.get_input_details()[0]
         self.out = self.it.get_output_details()[0]

@@ -5,12 +5,15 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\esp32_virtual_run.ps1                 # ESP32 DevKit V1
 #   powershell -ExecutionPolicy Bypass -File scripts\esp32_virtual_run.ps1 -Psram          # ESP32-CAM (4 MB PSRAM)
 #   powershell -ExecutionPolicy Bypass -File scripts\esp32_virtual_run.ps1 -Target esp32s3 # ESP32-S3
+#   ... -Tcp 5556   keep the emulated chip running with its serial port on TCP 5556 (PC link: brain_server.py
+#                   "tcp:127.0.0.1:5556", or scripts/chip_link_test.py); stop it with Task Manager / Stop-Process
 # Speed numbers printed inside the emulator are NOT real (the emulator is not cycle-accurate).
 param(
     [string]$Target = "esp32",
     [switch]$Psram,
     [switch]$NoEspNn,   # use plain reference math instead of the ESP-NN tuned kernels (for checking correctness)
     [int]$Seconds = 120,
+    [int]$Tcp = 0,      # >0: serial port on this TCP port, emulator keeps running
     [string]$Project = "$PSScriptRoot\..\firmware\litter_fomo"
 )
 $ErrorActionPreference = "Continue"
@@ -42,14 +45,16 @@ $qemuDir = if ($Target -eq "esp32") { "qemu-xtensa" } else { "qemu-xtensa" }
 $q = (Get-ChildItem "C:\Espressif\tools\tools\$qemuDir" -Recurse -Filter qemu-system-xtensa.exe | Select-Object -First 1).FullName
 $log = "$Project\$build\qemu_serial.log"
 if (Test-Path $log) { Remove-Item $log }
-$qargs = "-M $Target -drive file=$Project\$build\qemu_flash.bin,if=mtd,format=raw -nographic -serial file:$log -monitor none"
+$serial = if ($Tcp -gt 0) { "tcp::$($Tcp),server,wait" } else { "file:$log" }
+$qargs = "-M $Target -drive file=$Project\$build\qemu_flash.bin,if=mtd,format=raw -nographic -serial $serial -monitor none"
 if ($Psram) { $qargs += $(if ($Target -eq "esp32s3") { " -m 8M" } else { " -m 4M" }) }
 if ($Target -eq "esp32") { $qargs += " -global driver=timer.esp32.timg,property=wdt_disable,value=true" }
 $p = Start-Process -FilePath $q -ArgumentList $qargs -PassThru -WindowStyle Hidden
+if ($Tcp -gt 0) { Write-Output "EMULATOR RUNNING: pid $($p.Id), serial on tcp port $Tcp"; exit 0 }
 $t = 0
 while ($t -lt $Seconds) {
     Start-Sleep -Seconds 3; $t += 3
     if ((Test-Path $log) -and (Select-String -Path $log -Pattern "READY|ERROR|Didn't find|Guru" -Quiet)) { break }
 }
 Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-Get-Content $log | Select-String -Pattern "===|Free memory|MODEL MEMORY|ERROR|SPEED|truth|found|classified|Didn.t|Guru|Requested" | ForEach-Object { $_.Line }
+Get-Content $log | Select-String -Pattern "===|Free memory|MODEL MEMORY|ERROR|SPEED|truth|found|classified|TWO-STEP|named|dropped|PC int8|Didn.t|Guru|Requested" | ForEach-Object { $_.Line }

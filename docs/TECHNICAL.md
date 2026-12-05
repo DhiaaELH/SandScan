@@ -22,10 +22,14 @@ Everything needed to reproduce, test and continue the work. For the project over
 | `scripts/two_step.py` | Test of "detector finds → small classifier names" on the chip models |
 | `scripts/hybrid_test.py` | Test of "chip finds → laptop ConvNeXt names", and YOLO + ConvNeXt |
 | `scripts/zero_shot.py` | Test of a ready-made open-vocabulary model (YOLOE) that was never trained on our data |
+| `scripts/test_bench.py` | **The testing tool:** every card × design × setting of `docs/TESTING_OPTIONS.md`, scored on the test pictures, or drawn on your own photos/videos |
+| `scripts/setup_laptop.ps1`, `requirements-laptop.txt` | Quick testing-only setup on another PC (section 2) |
+| `scripts/chip_link_test.py` | Drives the ESP32 program over its serial link (emulator or real board) and checks it gives the PC's exact answers (two-step builds) |
+| `scripts/laptop_helper.py` | The laptop side of "chip finds → laptop names": talks to a helper-build chip, names the close-ups, checks against the PC |
 | `scripts/make_extra_data.py`, `download_taco.py`, `compare_plus.py`, `baseline.py` | Extra-dataset experiment (TACO / BeachLitter): build, compare, safety copy/restore. **Result: it did not help** |
 | `scripts/brain_server.py`, `make_sim_assets.py`, `make_sim_ground.py`, `check_sim_floor.py`, and `live_cards.ps1` (root) | 3D simulation support (see section 9) |
 | `scripts/recipes/*.sh` | The exact training sequences we ran (run with Git Bash) |
-| `firmware/litter_fomo/` | ESP-IDF project: TensorFlow Lite Micro + ESP-NN, runs one model on a test picture or on pictures sent from the PC |
+| `firmware/litter_fomo/` | ESP-IDF project: TensorFlow Lite Micro + ESP-NN. Three builds: detector alone, **two-step** (detector + classifier sharing one memory block), **laptop helper** (detector, close-ups go to the laptop) |
 | `sim/beach_sim/` | Godot 4.7 project of the drone simulation |
 | `runs/` | Final models and results (only these are in git, see `.gitignore`) |
 | `docs/TESTING_OPTIONS.md` | Every valid card × design × setting, with scores and status |
@@ -42,6 +46,18 @@ uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 .venv\Scripts\python scripts\check_gpu.py
 ```
 RTX 50xx (Blackwell) cards need the CUDA 12.8 (`cu128`) PyTorch builds. Plain `pip` works too.
+
+**Quick setup on another PC (testing only, no training), ~15–25 min:**
+1. Install `uv` (`winget install astral-sh.uv`) and 7-Zip; get this repo (clone or ZIP).
+2. Download `TUN-MED-MAR-UAV-LITTER.rar` (1.2 GB) from https://zenodo.org/records/23624900 and extract
+   it into the repo folder (section 3).
+3. `powershell -ExecutionPolicy Bypass -File scripts\setup_laptop.ps1` (add `-Gpu` for the CUDA 12.6
+   PyTorch build). It installs the CPU PyTorch and `requirements-laptop.txt` (~3 min), rebuilds the
+   honest split (~35 s, identical files to ours thanks to fixed seeds), and runs one check (P1).
+
+Every `test_bench.py` option works on the CPU, and the chip options give the same numbers there. The
+emulator (ESP-IDF + QEMU) and Godot are not part of the quick setup: the ESP-IDF install alone takes
+longer than 30 min.
 
 **ESP-IDF v6.1.1** (only for the firmware and the emulator), installed with the Espressif Installation
 Manager. Our installer settings are in `firmware/eim_config.toml` (installs to `C:\esp` and
@@ -155,6 +171,57 @@ powershell -ExecutionPolicy Bypass -File scripts\esp32_virtual_run.ps1 -Target e
 **Real board:** the firmware has a PC-link mode. `brain_server.py` can talk to it with `serial:COM5`
 (USB), or to QEMU with `tcp:127.0.0.1:5556`.
 
+**Three builds** (`make_firmware_assets.py` writes `TWO_STEP` / `HELPER` into `model_config.h`):
+
+| Build | Command | What the chip does |
+|---|---|---|
+| Detector alone | `make_firmware_assets.py runs/fomo/<det>` | finds and names with the grid detector |
+| **Two-step** | `... runs/fomo/<det> --cls runs/cls/devkit_mnv4s050_96_stem16_cut3_kd` | detector, then the slim classifier names each spot or drops it as sand |
+| **Laptop helper** | `... runs/fomo/<det> --helper` | finds only; the laptop names (`scripts/laptop_helper.py`) |
+
+**How the two-step build works:**
+- **Shared memory:** both models share **one memory block**; the interpreter is rebuilt when switching,
+  which takes about 20 ms.
+- **No extra copy:** each close-up is shrunk straight from the full picture into the classifier input.
+- **Settings:** taken from `runs/benchmark/two_step.json`.
+- **Self-test:** the built-in self-test uses a 640 px test picture stored in flash. It prints the chip's
+  answer next to the PC's.
+
+| Card | Detector | Classifier | Memory needed (same block) |
+|---|---|---|---|
+| DevKit | 96.9 KB | 97.7 KB | 97.7 KB |
+| ESP32-CAM | 96.8 KB | 97.7 KB | 97.7 KB |
+| S3 | 187.0 KB | 97.8 KB | 187.0 KB |
+
+All fit in fast internal RAM.
+
+**Link protocol additions** (see the comment at the top of `main.cc`):
+- **Two-step builds:** the chip asks `CROP <i> <cx> <cy> <side>`, the PC answers `CRP!` + RGB, and the
+  chip replies `NAME <i> <class> <p_sand>`.
+- **Helper builds:** `SPOT ...` lines tell the laptop where to look (the laptop holds the picture). With
+  `FUL!` + size + RGB, sent in 4 KB pieces each confirmed by `ACK`, the chip keeps the whole picture in
+  PSRAM like a camera frame and sends `CROPDATA <i> <n>` + n×n×3 bytes per spot.
+
+**Checking the chip against the PC.** `-Tcp 5556` keeps the emulated chip running with its serial port on
+TCP. The emulator waits for the PC to connect.
+```
+powershell -ExecutionPolicy Bypass -File scripts\esp32_virtual_run.ps1 -Tcp 5556
+.venv\Scripts\python scripts\chip_link_test.py --detector runs\fomo\devkit_mnv4s050_96_stem16_kd --classifier runs\cls\devkit_mnv4s050_96_stem16_cut3_kd --n 25
+.venv\Scripts\python scripts\laptop_helper.py --detector runs\fomo\devkit_mnv4s050_96_stem16_kd --link img --n 25
+```
+
+| Build / path | Card | Result on 25 test pictures |
+|---|---|---|
+| Two-step | DevKit | identical items and names on 25/25 |
+| Two-step | S3 | identical on 25/25 |
+| Helper, `img` path | DevKit | identical on 25/25 |
+| Helper, `full` camera-card path | ESP32-CAM | the chip shrinks the picture itself, which rounds slightly differently: 22/25 same items and names (positions within half a grid cell); ~63 KB of close-ups per picture |
+
+**Chip-exact maths on the PC.** With `TFLITE_REF=1`, the PC uses TFLite's reference kernels. These are
+bit-exact with TFLM on the chip, verified cell by cell. The default fast XNNPACK kernels round differently
+at a few edge cells, which changes scores by up to ±2 points. `test_bench.py` uses chip-exact maths by
+default.
+
 ## 6. Benchmarks and tests (all results in `runs/benchmark/`)
 
 ```
@@ -163,7 +230,15 @@ powershell -ExecutionPolicy Bypass -File scripts\esp32_virtual_run.ps1 -Target e
 .venv\Scripts\python scripts\two_step.py                  # two-step on chip
 .venv\Scripts\python scripts\hybrid_test.py               # chip + laptop helper
 .venv\Scripts\python scripts\zero_shot.py                 # ready-made model reference
+.venv\Scripts\python scripts\test_bench.py --list         # THE testing tool: every option of docs/TESTING_OPTIONS.md
+.venv\Scripts\python scripts\test_bench.py --option D1 D2 D3 --math chip      # -> runs/test_bench/results.md
+.venv\Scripts\python scripts\test_bench.py --card s3 --tiles 2
+.venv\Scripts\python scripts\test_bench.py --option D2 P1 --input footage\beach.mp4 --tile-px 640
 ```
+`--input` draws the detections on your own photos (a folder) or a video. Set `--tile-px` to how many pixels
+show about 1.4 m of beach. Annotated files go to `runs/test_bench/input/`.
+
+Estimates for cards above $20 (Jetson, Pi 5 + AI HAT+) are in `runs/benchmark/upper_tiers.md`.
 Speed estimates use these figures:
 - ESP32: 18.8 MMAC/s
 - ESP32-S3: 133 MMAC/s
@@ -218,17 +293,23 @@ Speed estimates use these figures:
   | N | new litter |
   | Tab | big camera view |
 
-## 10. Next tasks (agreed order)
+## 10. Status and next tasks
 
-1. **Jetson "best" tier:** train the largest YOLO26-seg on `data/honest`, score it, and estimate its
-   speed on a Jetson Orin Nano Super (3–4 h of GPU, runs alone).
-2. **Two-step in the firmware:** run detector then classifier, reusing one arena; verify in QEMU on
-   DevKit / CAM / S3 against the PC int8 results.
-3. **Chip + laptop helper:** the firmware sends crops (PC link now, WiFi on ESP32-CAM later); a laptop
-   service names them.
-4. **One testing tool:** choose card × option × settings (from `docs/TESTING_OPTIONS.md`); scores on
-   the test pictures, or detections on any photo or video.
-5. **Raspberry Pi 5 + AI HAT+ estimate.**
-6. **Update the README** with the new results.
+**Done:**
+- Two-step and laptop-helper builds in the firmware, verified in QEMU (section 5).
+- The testing tool (`test_bench.py`).
+- Estimates for cards above $20 (`runs/benchmark/upper_tiers.md`).
+- The Jetson-tier model (`yolo26m-seg`, `runs/yolo/honest_yolo26m-seg_640_cp`). The large `yolo26l-seg`
+  was too slow on an 8 GB card: ~12 h. Batch 6 avoids running out of graphics memory.
+  Honest test: box mAP50 76.6 %, mask mAP50 74.8 %; lenient finds / names 86.9 / 78.3, false alarms 2.6
+  (threshold 0.35, `yolo_fomo_metric.py`). It is only slightly better than yolo26s (85.8 / 78.0): more
+  model size gives little now. The `ultralytics` checkpoint stores a `git` entry with the local repo
+  path, so strip it (and the `train_args` paths) before committing a newly trained `.pt`.
 
-Later: real ESP32 DevKit test, the new simulation scenery, and the beach-footage showcase.
+**Next:**
+1. Real ESP32 DevKit / ESP32-CAM tests: flash the two-step and helper builds; compare with QEMU with
+   `chip_link_test.py --serial COMx`; recheck ESP-NN 1.6.
+2. WiFi link for the helper on the ESP32-CAM (today the close-ups travel over the serial link).
+3. New 3D simulation scenery (keep the brain-server protocol, section 9). Add the two-step and helper
+   modes as brains.
+4. Showcase on new beach footage: `test_bench.py --input`.

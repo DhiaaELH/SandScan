@@ -1,0 +1,13 @@
+# Light install for running and testing the finished models (no training, no chip conversion).
+# Used by scripts/setup_laptop.ps1. PyTorch CPU build first:
+#   pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cpu
+timm==1.0.31
+ultralytics==8.4.226
+opencv-python==5.1.0.95
+numpy==2.5.4
+pillow==13.0.0
+scipy==1.18.1
+imagehash==4.3.2
+pyyaml==6.0.4
+ai-edge-litert==2.4.1
+pyserial==3.5

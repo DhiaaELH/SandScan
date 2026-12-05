@@ -16,7 +16,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import fomo  # noqa: E402
 
 MODELS = [("runs/yolo/honest_yolo26n-seg_320_cp", 320, "Pi Zero 2 W"),
-          ("runs/yolo/honest_yolo26s-seg_640_cp", 640, "laptop GPU")]
+          ("runs/yolo/honest_yolo26s-seg_640_cp", 640, "laptop GPU"),
+          ("runs/yolo/honest_yolo26m-seg_640_cp", 640, "Jetson Orin Nano Super")]
 CELL = 640 / 12          # a FOMO 96-px model's grid cell, in 640-tile pixels (same margin as the FOMO scores)
 
 

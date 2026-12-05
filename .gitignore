@@ -28,6 +28,8 @@ firmware/**/*.log
 firmware/litter_fomo/main/model_data.h
 firmware/litter_fomo/main/model_config.h
 firmware/litter_fomo/main/test_image.h
+firmware/litter_fomo/main/cls_model_data.h
+firmware/litter_fomo/main/test_image_full.h
 
 # ---------------------------------------------------------------- simulation (Godot)
 sim/**/.godot/
@@ -55,6 +57,10 @@ sim/**/*.import
 !/runs/yolo/honest_yolo26s-seg_640_cp/weights/best.pt
 !/runs/yolo/honest_yolo26s-seg_640_cp/args.yaml
 !/runs/yolo/honest_yolo26s-seg_640_cp/results.csv
+!/runs/yolo/honest_yolo26m-seg_640_cp/weights/best.pt
+!/runs/yolo/honest_yolo26m-seg_640_cp/args.yaml
+!/runs/yolo/honest_yolo26m-seg_640_cp/results.csv
+!/runs/test_bench/results.md
 # ... the scores of the extra-data pilots (evidence; models not uploaded)
 !/runs/fomo/*_plus/results.json
 !/runs/fomo/*_plus/quant_check.json

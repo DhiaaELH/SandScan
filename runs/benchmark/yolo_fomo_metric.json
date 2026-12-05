@@ -14,5 +14,13 @@
   "class": 77.98634812286689,
   "litter": 85.83617747440273,
   "count_err": 0.34782608695652173
+ },
+ {
+  "model": "honest_yolo26m-seg_640_cp",
+  "board": "Jetson Orin Nano Super",
+  "threshold": 0.35,
+  "class": 78.27616534740545,
+  "litter": 86.89533861037819,
+  "count_err": 0.35054347826086957
  }
 ]

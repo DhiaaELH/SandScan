@@ -19,26 +19,44 @@ All numbers come from **368 test pictures of beach spots the AI never saw during
 - **Names material**: the piece is found *and* its material is correct.
 - **False alarms**: things flagged on clean sand, per 100 m².
 
-| Card | Price | AI it runs | Finds litter | Names material | False alarms | Draws outlines | Time per picture* |
+### Each card working alone
+
+| Card | Price | How it works | Finds litter | Names material | False alarms | Outlines | Time per picture* |
 |---|---|---|---|---|---|---|---|
-| **ESP32 DevKit V1** | $4–6 | tiny "grid" detector | 72.6 % | 42.5 % | 29 | no | ~0.4 s |
-| **ESP32-CAM** | $6–10 | same tiny detector | 72.6 % | 42.5 % | 29 | no | ~0.4 s |
-| **ESP32-S3 camera board** | $10–15 | bigger grid detector | 75.3 % | 53.7 % | 20 | no | ~0.2 s |
-| **Raspberry Pi Zero 2 W** | $15 | YOLO nano (outlines) | **83.8 %** | **75.2 %** | – | **yes** | ~0.2 s |
-| Laptop with graphics card (after the flight) | – | YOLO small (outlines) | 85.8 % | 78.0 % | – | yes | 6 ms |
+| **ESP32 DevKit V1** | $4–6 | two-step: tiny detector finds, tiny classifier names | 74.0 % | 55.3 % | 13 | no | ~0.8 s |
+| **ESP32-CAM** | $6–10 | same two-step as the DevKit | 74.0 % | 55.3 % | 13 | no | ~0.8 s |
+| **ESP32-S3 camera board** | $10–15 | two-step with a bigger detector | 72.7 % | 56.5 % | **9** | no | ~0.24 s |
+| **Raspberry Pi Zero 2 W** | $15 | YOLO nano | **83.8 %** | **75.2 %** | **8** | **yes** | ~0.2 s |
+| Laptop with graphics card (after the flight) | – | YOLO small | 85.8 % | 78.0 % | 4 | yes | 6 ms |
 
-\* A picture covers about 1.4 m × 1.4 m of beach. Chip speeds are estimates from the chip makers'
-published figures. Memory use was measured on emulated chips, and every model fits its card.
+### The cheap cards with a laptop helper
 
-### Two better designs, already tested
+The card finds the litter and sends only small close-ups (about 60 KB per picture) over WiFi. The
+laptop names each one with a large classifier, or throws it away if it is just sand.
 
-| Design | Card | Finds litter | Names material | False alarms |
-|---|---|---|---|---|
-| **Two-step on the chip**: the detector finds a spot, then a second small model looks at a close-up and names it | ESP32 DevKit | 74.2 % | **55.3 %** | 12 |
-| | ESP32-S3 | 73.2 % | 57.4 % | 7 |
-| **Card + laptop helper**: the card finds the litter and sends small close-ups by WiFi; the laptop names them | ESP32 DevKit | 75.6 % | **66.5 %** | 12 |
+| Card | Finds litter | Names material | False alarms |
+|---|---|---|---|
+| ESP32 DevKit / ESP32-CAM + laptop | 75.5 % | **66.8 %** | **10** |
+| ESP32-S3 + laptop | 76.2 % | 66.5 % | 12 |
 
-These have been measured but are not yet built into the card programs. See "What's next".
+### Above $20 (estimates, see [upper_tiers.md](runs/benchmark/upper_tiers.md))
+
+| Card | Price | Model | Finds litter | Names material | Time per picture |
+|---|---|---|---|---|---|
+| Raspberry Pi 5 + AI HAT+ | ~$150 | the laptop's YOLO small | 85.8 % | 78.0 % | ~15–30 ms (estimate) |
+| NVIDIA Jetson Orin Nano Super | ~$250 | YOLO medium (trained on our data) | **86.9 %** | **78.3 %** | ~12–18 ms (estimate) |
+
+The Jetson's YOLO medium also has the fewest false alarms (**2.6** per 100 m², laptop: 3.9). But it is
+only slightly better than YOLO small, so a bigger model alone no longer helps much: the limit is now
+the amount of training data.
+
+\* A picture covers about 1.4 m × 1.4 m of beach.
+- **Speeds:** estimates from the chip makers' published figures.
+- **Memory:** measured on emulated chips; every model fits its card.
+- **ESP32 scores:** computed with exactly the chip's own int8 maths. The two-step and helper programs
+  were run on the emulated chips and give the same answers as the PC.
+- **All options and settings:** every one of them can be tested with
+  [`scripts/test_bench.py`](docs/TESTING_OPTIONS.md).
 
 ---
 
@@ -48,10 +66,13 @@ These have been measured but are not yet built into the card programs. See "What
 2. **On the ESP32 chips**, a tiny "grid" detector splits each square into a 12 × 12 grid. For every cell it
    says "sand" or a material. Neighbouring litter cells become one detected object. It is small enough
    to fit in **95 KB of memory**.
-3. **On the Pi Zero and the laptop**, a YOLO model draws the exact outline of each object and names it.
-4. Each card gets the biggest model it can run, because the cards have very different memory (from
+3. **Two-step on the ESP32s:** for each spot found, a second tiny model looks at a close-up and names the
+   material, or says "just sand" and drops it. The two models take turns in the same 98 KB of memory.
+   With the **laptop helper**, the close-ups go to the laptop instead.
+4. **On the Pi Zero and the laptop**, a YOLO model draws the exact outline of each object and names it.
+5. Each card gets the biggest model it can run, because the cards have very different memory (from
    116 KB to 512 MB).
-5. **The chip models are compressed to 8-bit numbers (int8)**, the format the chips compute in. All
+6. **The chip models are compressed to 8-bit numbers (int8)**, the format the chips compute in. All
    chip scores above are measured on that compressed version, so they are what the chip really
    produces.
 
@@ -81,7 +102,8 @@ are exact copies. A model can score very high there just by remembering the trai
   (photos taken standing on a beach). Both made things worse: more false alarms, or confusion between
   materials. Drone beach litter needs drone beach data.
 - **Splitting the work helps small chips most.** Letting one model find and another name raised the
-  DevKit's material score from 42.5 % to 55.3 %, and to 66.5 % with the laptop's help.
+  DevKit's material score from 40.6 % to 55.3 %, and to 66.8 % with the laptop's help. False alarms fell
+  from 29 to 10 per 100 m².
 - **We found a bug in the chip maker's math library.** Version 1.6.0 of Espressif's ESP-NN (Nov 2026)
   gave wrong results on both ESP32 and ESP32-S3 in our tests. We use version 1.5, checked layer by
   layer against plain reference math.
@@ -92,11 +114,12 @@ are exact copies. A model can score very high there just by remembering the trai
 
 ## What's next
 
-- [ ] Build the two-step design into the ESP32 program, and check it on the emulated chips
-- [ ] Build the "card + laptop helper" link (close-ups sent over WiFi)
-- [ ] One testing tool to compare every card, design and setting on pictures or videos
-- [ ] A "best quality" option above $20: NVIDIA Jetson Orin Nano (~$250) with a large YOLO
-- [ ] An estimate for Raspberry Pi 5 + AI accelerator (~$150)
+- [x] Two-step design built into the ESP32 program and checked on the emulated chips
+- [x] "Card + laptop helper" built: the chip finds, then sends positions or close-ups to the laptop
+- [x] One testing tool to compare every card, design and setting on pictures or videos
+- [x] A "best quality" option above $20: Jetson Orin Nano (~$250) with a YOLO medium model
+- [x] An estimate for Raspberry Pi 5 + AI accelerator (~$150)
+- [ ] Send the helper's close-ups over WiFi (today: over the serial cable)
 - [ ] Test on a real ESP32 DevKit
 - [ ] A new 3D beach scene for the drone simulation (the current one is a working prototype)
 - [ ] Showcase on new beach footage
@@ -118,6 +141,10 @@ The full list of testable options per card is in [docs/TESTING_OPTIONS.md](docs/
 
 The dataset is **not** included, because its licence does not allow redistribution. Download it
 yourself; see [docs/TECHNICAL.md](docs/TECHNICAL.md).
+
+**Run the tests on any Windows PC in ~20 minutes (no graphics card needed):** download the dataset,
+extract it into this folder, then run `scripts\setup_laptop.ps1`. Details in
+[docs/TECHNICAL.md](docs/TECHNICAL.md) (section 2).
 
 ## Dataset and credit
 
