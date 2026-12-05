@@ -18,6 +18,9 @@ All numbers come from **368 test pictures of beach spots the AI never saw during
 - **Finds litter**: how well it spots each piece.
 - **Names material**: the piece is found *and* its material is correct.
 - **False alarms**: things flagged on clean sand, per 100 m².
+- Finds and Names are **F1 scores** (they reward finding the litter and punish wrong detections at the
+  same time). A detection counts when it lands on the piece, so they are more lenient than the strict
+  Ultralytics F1, which also needs the box to overlap the real one (see "Original split vs honest split").
 
 ### Each card working alone
 
@@ -88,11 +91,41 @@ are exact copies. A model can score very high there just by remembering the trai
   or in testing, never both.
 - **Same model, both splits:** the same YOLO model, trained the same way, scores **82 %** on the
   official split and **68 %** on ours (strict box score, mAP50). That 14-point gap is the memory effect.
-  With our lenient F1 score, finding litter barely changes (86.1 vs 85.3), but naming the material
-  drops from 81.7 to 75.6, and for rare materials by up to 29 points (cardboard 88 → 59, metal 86 → 59):
-  the model had memorised those exact pieces. Both versions can be flown in the 3D sim (card 7).
 - **Why it matters:** the ~99 % reported for this dataset comes from the official split. Our numbers
   show what you can expect on a **new beach**.
+
+### Original split vs honest split, in numbers
+
+The same YOLO11 nano, trained the same way, once on the **original split** (the dataset's own
+train/test, 179 test pictures) and once on our **honest split** (368 test pictures). Each is scored on
+its own split's test pictures.
+
+| Score | Original split | Honest split | Gap |
+|---|---|---|---|
+| Strict box score, mAP50 (Ultralytics) | 82.0 % | 68.2 % | −13.8 |
+| Strict F1 (Ultralytics: box must overlap the real one) | 78.6 % | 67.9 % | −10.7 |
+| Precision / recall (strict) | 84.3 / 73.7 % | 73.4 / 63.1 % | |
+| Finds litter (our F1, as in the card tables) | 86.1 % | 85.3 % | −0.8 |
+| Names material (our F1) | **81.7 %** | 75.6 % | **−6.1** |
+| False alarms per 100 m² | 3.2 | 3.9 | |
+
+Names material, per material (our F1):
+
+| | Cardboard | Fabrics | Glass | Metal | Other | Plastic | Wood |
+|---|---|---|---|---|---|---|---|
+| Original split | 88 | 63 | 98 | 86 | 51 | 88 | 81 |
+| Honest split | 59 | 49 | 96 | 59 | 40 | 85 | 79 |
+
+- **Finding litter is barely affected.** Naming the material is, most of all for rare materials:
+  cardboard and metal drop by about 29 points. The original-split model had seen almost the same pieces
+  during training, so it recognised them instead of learning what cardboard or metal looks like.
+- **Our best honest model, the Jetson's YOLO medium, reaches 72.1 % strict F1** (precision 75.2 %,
+  recall 69.2 %, mAP50 76.6 %). That is the number to compare with other teams' F1 scores. Check
+  which test pictures they used, because a score on the original split is inflated by this effect.
+- **Both versions can be flown in the 3D sim** (card 7, "Leakage test"). The sim beach is made from
+  the honest test pictures, and 300 of those 368 were in the original-split model's training
+  pictures. So it looks much better in the sim than it really is (finds 92.1 / names 89.6 on those
+  pictures), which shows the effect live.
 
 ---
 
