@@ -30,6 +30,10 @@ const BAY_CURVE := 0.004
 const HEADLAND_MAX := 250.0
 const SUN_AZIMUTH := Vector2(-0.85, 0.35)   # (x, z) direction towards the sun: from the left side of the beach, a little inland
 const TERRAIN_BRIGHTNESS := 1.45     # shaded sand vs the unshaded photos (tuned by eye on screenshots)
+# YOUR view only (never the AI camera): the survey photos have a grey-blue cast; nudge them towards sunny sand
+const SAND_TARGET := Color(0.80, 0.69, 0.53)  # hue of warm dry sand
+const WB_AMOUNT := 0.5               # 0 = photos as shot, 1 = full white balance to SAND_TARGET
+const SAND_SAT := 1.18               # saturation of the sand
 
 var W := 30.0
 var D := 20.0
@@ -53,6 +57,7 @@ var perf_t := 0.0
 var foam_tex: NoiseTexture2D
 var photo_content := Vector4.ZERO    # where the real picture is inside the survey photos (x0, z0, x1, z1)
 var photo_content_done := false
+var look_wb := Vector3.ONE           # white balance gains for the sand look (linear)
 
 
 func build(beach: Dictionary, photo_dir: String, photo_tiles: Array) -> void:
@@ -65,7 +70,10 @@ func build(beach: Dictionary, photo_dir: String, photo_tiles: Array) -> void:
 	var t0 := Time.get_ticks_msec()
 	_build_sky_and_sun()
 	foam_tex = _noise_tex(23, 0.03, 256, false)
-	_build_terrain(_mean_color(Image.load_from_file(photo_dir.path_join("beach/" + str(beach["chunks"][0]["file"])))), photo_tiles)
+	var photo_mean := _mean_color(Image.load_from_file(photo_dir.path_join("beach/" + str(beach["chunks"][0]["file"]))))
+	_calc_white_balance(photo_mean)
+	_build_terrain(photo_mean, photo_tiles)
+	_build_lit_photos(photo_tiles)
 	_build_sea()
 	_build_grass()
 	_build_fence()
@@ -351,24 +359,56 @@ func _build_sky_and_sun() -> void:
 	env.fog_density = 0.00055
 	env.fog_aerial_perspective = 0.5
 	env.fog_sky_affect = 0.0
-	env.ssao_radius = 1.5
-	env.ssao_intensity = 1.5
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.02
+	env.fog_sun_scatter = 0.18           # warm glow in the haze around the sun
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 1.8
+	env.ssao_detail = 0.6
+	# bloom only on really bright things (sun glints on the sea, foam, nav lights, detection outlines)
+	env.glow_hdr_threshold = 0.95
+	env.glow_hdr_scale = 1.6
+	env.glow_intensity = 0.55
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.03
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	# colour grading for the chase camera: AgX is accurate but flat, give it back some punch
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.12
+	env.adjustment_brightness = 1.0
+	# a mild warm grade (per-channel curves): sunny sand instead of grey, slightly cool deep shadows
+	var curve := Gradient.new()
+	curve.set_color(0, Color(0.0, 0.0, 0.012))
+	curve.set_color(1, Color(1.0, 0.985, 0.93))
+	curve.add_point(0.5, Color(0.525, 0.5, 0.465))
+	var lut := GradientTexture1D.new()
+	lut.gradient = curve
+	lut.width = 256
+	env.adjustment_color_correction = lut
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.transform = Transform3D(Basis.looking_at(-sun_dir, Vector3.UP if absf(sun_dir.y) < 0.99 else Vector3.FORWARD), Vector3.ZERO)
 	sun.light_energy = 1.6
-	sun.light_color = Color(1.0, 0.96, 0.9)
+	sun.light_color = Color(1.0, 0.95, 0.87)
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.5
 	add_child(sun)
 
 
 # ---------------------------------------------------------------------------------------- ground
-const PHOTO_GLSL := """
+const LOOK_GLSL := """
+uniform vec3 wb = vec3(1.0);          // white balance of the photos (your view only)
+uniform float sand_sat = 1.0;
+uniform float bright = 1.45;          // lit albedo that looks like the unshaded photos in the sun
+vec3 sand_look(vec3 c) {
+	c *= wb;
+	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+	return max(mix(vec3(l), c, sand_sat), vec3(0.0));
+}
+"""
+
+const PHOTO_GLSL := LOOK_GLSL + """
 uniform sampler2D photos[16] : source_color, filter_linear_mipmap_anisotropic;
 uniform vec4 photo_rects[16];
 uniform int n_photos = 0;
@@ -396,12 +436,27 @@ vec3 photo_mirror(vec2 p, vec2 gx, vec2 gy) {
 # covers the black padding some photo tiles have at their outer edge; HUMAN_ONLY_LAYER (the AI never sees it)
 const EDGE_COVER_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode cull_disabled;
 %s
 varying vec3 wpos;
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	ALBEDO = photo_mirror(wpos.xz, dFdx(wpos.xz), dFdy(wpos.xz));
+	ALBEDO = sand_look(photo_mirror(wpos.xz, dFdx(wpos.xz), dFdy(wpos.xz))) * bright;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.3;
+}
+"""
+
+# YOUR view of the survey area: the same photos, lit by the sun (shadows of the drone, fence...) and graded like
+# the sand around them. HUMAN_ONLY_LAYER: the AI camera keeps seeing main.gd's unshaded, true-colour photos.
+const LIT_PHOTO_SHADER := """
+shader_type spatial;
+%s
+uniform sampler2D photo : source_color, filter_linear_mipmap_anisotropic;
+void fragment() {
+	ALBEDO = sand_look(texture(photo, UV).rgb) * bright;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.3;
 }
 """
 
@@ -417,6 +472,9 @@ uniform vec2 survey = vec2(30.0, 20.0);
 uniform vec3 tint = vec3(1.0);
 uniform vec3 rock_tint = vec3(1.0);
 uniform float tile = 3.0;
+uniform sampler2D ps_a : source_color, filter_linear_mipmap, repeat_enable;   // survey photos used as
+uniform sampler2D ps_b : source_color, filter_linear_mipmap, repeat_enable;   // the beach sand around them
+uniform vec2 ps_size = vec2(15.0, 10.0);
 uniform float shore_gap; uniform float bay_center; uniform float bay_half; uniform float bay_curve; uniform float headland_max;
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -433,15 +491,46 @@ void vertex() {
 	wnrm = NORMAL;
 }
 
+// a photo repeated without visible seams: crossfade with a copy shifted by half a tile near the tile edges
+vec3 seamless(sampler2D t, vec2 uv) {
+	vec2 f = fract(uv);
+	vec2 e = min(f, 1.0 - f);
+	float w = smoothstep(0.02, 0.16, min(e.x, e.y));
+	return mix(texture(t, uv + 0.5).rgb, texture(t, uv).rgb, w);
+}
+
+// beach sand made of the survey photos: two photos, the second turned and shifted, mixed in large patches
+vec3 photo_sand(vec2 p) {
+	vec3 a = seamless(ps_a, p / ps_size);
+	vec2 q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p + vec2(37.0, 11.0);
+	vec3 b = seamless(ps_b, q / ps_size);
+	return mix(a, b, smoothstep(0.3, 0.7, vnoise(p * 0.06)));
+}
+
 void fragment() {
+	// the AI camera only renders layer 1; your camera renders layer 2 too. The AI keeps the original look.
+	bool ai = (CAMERA_VISIBLE_LAYERS & 2u) == 0u;
 	vec2 p = wpos.xz;
 	vec2 uv = p / tile;
 	float dist = length(VERTEX);
+	vec2 dq = max(max(-p, p - survey), vec2(0.0));
+	float d_out = length(dq);
+	float s = wpos.z - shore_z(wpos.x);
 	// sand: two scales of the same texture + large patches of colour (hides the tiling)
 	vec3 a = mix(texture(sand_alb, uv).rgb, texture(sand_alb, uv * 0.21 + 0.37).rgb, 0.4);
 	float macro = vnoise(p * 0.04) * 0.6 + vnoise(p * 0.15) * 0.4;
 	vec3 alb = a * tint * (0.86 + 0.28 * macro);
-	vec3 unlit = vec3(0.0);            // light-independent colour (the mirrored survey photos)
+	if (!ai) {
+		// your view: around the survey area the beach is made of the survey photos themselves, fading slowly
+		// (10-40 m, irregular) into the cleaner sand of the upper beach and the dunes. No sudden texture change.
+		float near = (1.0 - smoothstep(10.0, 40.0, d_out + (vnoise(p * 0.05) - 0.5) * 16.0))
+			* (1.0 - smoothstep(24.0, 36.0, s + (vnoise(p * 0.09) - 0.5) * 6.0));
+		if (near > 0.001 && n_photos > 0) {
+			alb = mix(alb, photo_sand(p) * bright * (0.93 + 0.14 * macro), near);
+		}
+		alb = sand_look(alb);
+	}
+	vec3 unlit = vec3(0.0);            // light-independent colour (the mirrored survey photos, AI camera)
 	float rough = texture(sand_rough, uv).r;
 	float spec = 0.5;
 	vec3 nmap = texture(sand_nor, uv).rgb;
@@ -449,19 +538,21 @@ void fragment() {
 	vec2 gy = dFdy(p);
 
 	// 1) seamless edge: next to the survey photos, show the photo itself mirrored at the edge, fading out
-	vec2 dq = max(max(-p, p - survey), vec2(0.0));
-	float d_out = length(dq);
 	if (d_out < 10.0 && n_photos > 0) {
 		// short, irregular blend (1.5-3 m): no visible seam, but too short for the mirror to look like a kaleidoscope
 		float k = 1.0 - smoothstep(0.0, 1.5 + 1.5 * vnoise(p * 0.3), d_out + 0.6 * vnoise(p * 1.7));
-		unlit = photo_mirror(p, gx, gy) * k;
-		alb *= 1.0 - k;
+		vec3 mir = photo_mirror(p, gx, gy);
+		if (ai) {
+			unlit = mir * k;           // AI camera: unshaded, exactly as before
+			alb *= 1.0 - k;
+		} else {
+			alb = mix(alb, sand_look(mir) * bright, k);    // your view: lit, like the lit photos next to it
+		}
 		spec *= 1.0 - k;
 		nmap = mix(nmap, vec3(0.5, 0.5, 1.0), k);
 	}
 
 	// 2) wet sand close to the waterline, darker and shinier
-	float s = wpos.z - shore_z(wpos.x);
 	float wet = 1.0 - smoothstep(-0.5, 3.6 + vnoise(p * 0.5) * 0.6, s);
 	alb *= mix(1.0, 0.62, wet);
 	unlit *= mix(1.0, 0.7, wet);
@@ -498,7 +589,7 @@ void fragment() {
 	if (veg > 0.0) {
 		float n1 = vnoise(p * 0.02);
 		float n2 = vnoise(p * 0.11);
-		vec3 green = mix(vec3(0.07, 0.11, 0.035), vec3(0.17, 0.2, 0.08), n1);
+		vec3 green = mix(vec3(0.075, 0.14, 0.035), vec3(0.19, 0.25, 0.08), n1);
 		green = mix(green, vec3(0.3, 0.27, 0.14), smoothstep(0.55, 0.8, n2) * 0.7);      // dry grass patches
 		green *= 0.75 + 0.5 * vnoise(p * 0.6);
 		alb = mix(alb, green, veg);
@@ -559,6 +650,11 @@ func _build_terrain(photo_mean: Color, photo_tiles: Array) -> void:
 	mat.set_shader_parameter("tint", tint)
 	mat.set_shader_parameter("rock_tint", Vector3(1.2, 1.0, 0.82))
 	_set_photo_params(mat, photo_tiles)
+	_look_params(mat)
+	if not photo_tiles.is_empty():
+		mat.set_shader_parameter("ps_a", photo_tiles[0]["tex"])
+		mat.set_shader_parameter("ps_b", photo_tiles[mini(3, photo_tiles.size() - 1)]["tex"])
+		mat.set_shader_parameter("ps_size", (photo_tiles[0]["rect"] as Rect2).size)
 	mat.set_shader_parameter("survey", Vector2(W, D))
 	mat.set_shader_parameter("foam_noise", foam_tex)
 	_shore_params(mat)
@@ -638,6 +734,7 @@ func _build_edge_cover(photo_tiles: Array) -> void:
 	# still sees the photos exactly as they are.
 	var mat := _shader_mat(EDGE_COVER_SHADER % PHOTO_GLSL)
 	_set_photo_params(mat, photo_tiles)
+	_look_params(mat)
 	var c := photo_content
 	var strips := []
 	if c.z < W - 0.001:
@@ -660,13 +757,47 @@ func _build_edge_cover(photo_tiles: Array) -> void:
 		add_child(mi)
 
 
+func _calc_white_balance(photo_mean: Color) -> void:
+	# gains (linear light) that turn the photos' average colour towards warm sand, keeping its brightness
+	var m := photo_mean.srgb_to_linear()
+	var t := SAND_TARGET.srgb_to_linear()
+	var lm := maxf(0.2126 * m.r + 0.7152 * m.g + 0.0722 * m.b, 0.001)
+	var lt := maxf(0.2126 * t.r + 0.7152 * t.g + 0.0722 * t.b, 0.001)
+	var g := Vector3((t.r / lt) / maxf(m.r / lm, 0.01), (t.g / lt) / maxf(m.g / lm, 0.01), (t.b / lt) / maxf(m.b / lm, 0.01))
+	look_wb = Vector3.ONE.lerp(g, WB_AMOUNT)
+	print("sand look: photo mean %s -> white balance %s" % [photo_mean.to_html(false), look_wb])
+
+
+func _look_params(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter("wb", look_wb)
+	mat.set_shader_parameter("sand_sat", SAND_SAT)
+	mat.set_shader_parameter("bright", TERRAIN_BRIGHTNESS)
+
+
+func _build_lit_photos(photo_tiles: Array) -> void:
+	for t in photo_tiles:
+		var r: Rect2 = t["rect"]
+		var mat := _shader_mat(LIT_PHOTO_SHADER % LOOK_GLSL)
+		mat.set_shader_parameter("photo", t["tex"])
+		_look_params(mat)
+		var mi := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = r.size
+		mi.mesh = pm
+		mi.material_override = mat
+		mi.position = Vector3(r.position.x + r.size.x / 2.0, 0.0, r.position.y + r.size.y / 2.0)
+		mi.layers = HUMAN_ONLY_LAYER
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+
 # ---------------------------------------------------------------------------------------- sea
 const WATER_SHADER := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_back, specular_schlick_ggx;
-uniform vec3 deep_col : source_color = vec3(0.01, 0.08, 0.2);
-uniform vec3 mid_col : source_color = vec3(0.02, 0.24, 0.34);
-uniform vec3 shallow_col : source_color = vec3(0.1, 0.5, 0.48);
+uniform vec3 deep_col : source_color = vec3(0.01, 0.075, 0.22);
+uniform vec3 mid_col : source_color = vec3(0.01, 0.27, 0.42);
+uniform vec3 shallow_col : source_color = vec3(0.07, 0.6, 0.56);
 uniform vec3 foam_col : source_color = vec3(0.93, 0.95, 0.95);
 uniform sampler2D nmap_a : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D nmap_b : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -744,6 +875,9 @@ void fragment() {
 	trail *= smoothstep(0.5, 0.72, fn2 * 0.6 + fn * 0.5) * smoothstep(-12.0, -2.0, s);
 	float foam = clamp(max(max(contact, breaking), trail * 0.8), 0.0, 1.0);
 
+	// at grazing angles the water is mostly a mirror of the sky: less body colour there
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	col *= 1.0 - 0.5 * fres;
 	ALBEDO = mix(col, foam_col, foam);
 	ROUGHNESS = mix(0.03, 0.85, foam);
 	SPECULAR = 0.5;
@@ -793,8 +927,8 @@ func _build_sea() -> void:
 const GRASS_SHADER := """
 shader_type spatial;
 render_mode cull_disabled;
-uniform vec3 base_col : source_color = vec3(0.28, 0.36, 0.17);
-uniform vec3 tip_col : source_color = vec3(0.74, 0.74, 0.46);
+uniform vec3 base_col : source_color = vec3(0.24, 0.38, 0.13);
+uniform vec3 tip_col : source_color = vec3(0.78, 0.76, 0.45);
 varying float tint;
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1127,11 +1261,16 @@ func apply_quality() -> void:
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if desk else Viewport.SCREEN_SPACE_AA_FXAA
 	vp.mesh_lod_threshold = 1.0 if desk else 2.0
 	env.ssao_enabled = desk
-	env.glow_enabled = desk
+	env.glow_enabled = true              # cheap (small blurred copies of the screen); the laptop skips the widest ones
+	for lvl in 7:
+		env.set_glow_level(lvl, 1.0 if lvl in ([1, 2, 3, 4, 5] if desk else [1, 2, 3]) else 0.0)
 	sky.radiance_size = Sky.RADIANCE_SIZE_256 if desk else Sky.RADIANCE_SIZE_128
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if desk else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 150.0 if desk else 60.0
 	RenderingServer.directional_shadow_atlas_set_size(4096 if desk else 2048, true)
+	# soft shadow filtering: the laptop uses the cheapest soft filter (the survey photos receive shadows now)
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		RenderingServer.SHADOW_QUALITY_SOFT_LOW if desk else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
 	for mmi in grass_chunks:
 		mmi.visibility_range_end = 170.0 if desk else 80.0
 		var mm := mmi.multimesh
