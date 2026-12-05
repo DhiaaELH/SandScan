@@ -9,8 +9,18 @@
 $root = $PSScriptRoot
 # Every option of docs/TESTING_OPTIONS.md (same models, settings and chip-exact maths as test_bench.py).
 # Keys 1-6 = card (DevKit, CAM, S3, Pi Zero, laptop, Jetson), O = next option of that card.
-$options = "D1 D2 D3 C1 C2 C3 C4 S1 S2 S3 S4 S5 P1 P2 L1 J1 H1 O1".Split(" ")
+# Each card opens on its recommended option (README): DevKit/CAM two-step, S3 two-step, Pi YOLO nano.
+$options = "D2 D3 D1 C3 C4 C1 C2 S3 S5 S1 S2 S4 P1 P2 L1 J1 H1 O1".Split(" ")
 $brains = ($options | ForEach-Object { "$_=opt:$_" }) -join ";"
+# Challenge models (GREENATHON Coastal-FoundationSeg, trained on Kaggle): every YOLO model found in
+# runs\challenge\<name>\weights\best.pt (or runs\challenge\<name>.pt) becomes one more card (keys 7, 8, 9).
+$challenge = @(Get-ChildItem "$root\runs\challenge" -Recurse -Filter "*.pt" -ErrorAction SilentlyContinue |
+  Where-Object { $_.Name -eq "best.pt" -or $_.Directory.Name -eq "challenge" } | Select-Object -First 3)
+foreach ($pt in $challenge) {
+  $name = if ($pt.Name -eq "best.pt") { $pt.Directory.Parent.Name } else { $pt.BaseName }
+  $brains += ";$name=yolo:$($pt.FullName)"
+  Write-Host "Challenge model added as a card: $name ($($pt.FullName))"
+}
 
 function Test-Brain { [bool](Get-NetTCPConnection -LocalPort 5555 -State Listen -ErrorAction SilentlyContinue) }
 

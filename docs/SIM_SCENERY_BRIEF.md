@@ -22,7 +22,16 @@ Godot (sim/beach_sim/main.gd)                         AI helper (scripts/brain_s
 
 - **Start everything:** `live_cards.ps1` (starts the AI helper with all cards, then opens Godot).
 - **Keys:** 1–7 pick a card, O picks the next option of that card, WASD / R F / Q E fly, P autopilot,
-  M show the real litter, N new litter, Tab big camera view.
+  M show the real litter, N new litter, Tab big camera view, G graphics quality (laptop / desktop),
+  C camera (survey view / scenic view).
+- **Scenery (first version):** `sim/beach_sim/scenery.gd` builds everything around the survey area:
+  - the sky photo and sun, the sea with surf, and waves that run up the sand;
+  - a beach that blends into the photos with no seam;
+  - dunes with grass, cliffs, green mountains, rocks, driftwood, a sand fence and seagulls;
+  - the FPS / memory readout and the quality switch.
+
+  Its assets and their licences are listed in `sim/beach_sim/assets/CREDITS.md`. The
+  quality is picked from the graphics card, or set with `-- --quality laptop|desktop`.
 - **Demo mode (screenshots):** `godot --path sim/beach_sim -- --demo --seconds 30 --brain 2`; the
   pictures land in `runs/sim/shots`.
 

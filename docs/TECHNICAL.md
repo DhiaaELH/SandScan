@@ -275,6 +275,24 @@ Speed estimates use these figures:
 - **The scenery** is built from the test split. `scripts/make_sim_assets.py` + `make_sim_ground.py`
   write `data/sim_assets/test/`, which the Godot project reads through a relative path (`ASSETS_REL`
   in `sim/beach_sim/main.gd`).
+- **Surroundings** (`sim/beach_sim/scenery.gd`, CC0 assets in `sim/beach_sim/assets/`): sky photo + sun,
+  sea (depth-based colour and foam, breaking waves, waves that run up a 4.5 m sand strip in front of the
+  survey), dunes with grass, cliff headlands, ridged mountains with haze, rocks, driftwood, sand fence,
+  seagulls, and a FPS / memory readout with a laptop / desktop quality switch (G).
+  - **What the AI camera sees is unchanged.** Its pictures over the survey are byte-identical to the
+    prototype. Three things make sure of it:
+    - the AI camera has its own plain `Environment`;
+    - the decorations are on `HUMAN_ONLY_LAYER`;
+    - the ground stays under the photos.
+  - **The old sea plane covered the first 0.6 m of the photos.** It reached z = +0.6 m and its wave crests
+    rose above the photos. The new sea stops at the waterline, 4.5 m in front of the photos.
+  - **No visible seam:** around the survey area the sand shows the photo mirrored at its edge, then fades
+    into the normal sand.
+  - **Black padding:** some photo tiles (`make_sim_ground.py`) have a few cm of black padding at the
+    outer edge: 8 cm on the right, 11 cm at the far edge. It is measured at start-up and covered with
+    mirrored photo, on `HUMAN_ONLY_LAYER` only, so the AI still sees the tiles as they are.
+  - **Laptop (GTX 1050, laptop quality):** 94–119 fps with vsync off, without the AI helper. With the
+    helper running and vsync on: 55–60 fps while flying.
 - **The AI** runs in `scripts/brain_server.py` (TCP port 5555). Godot sends the drone camera picture.
   The server cuts it into tiles at the training scale (`footprint_m`, about 1.4 m per tile), runs the
   chosen "brain", and returns detections as normalised x/y, class and score.
@@ -309,12 +327,34 @@ Speed estimates use these figures:
   | Keys | Action |
   |---|---|
   | 1–7 | switch card (the list is shown at the top left; 7 = leakage test) |
-  | O | next option of this card (e.g. DevKit: alone → two-step → laptop helper) |
+  | O | next option of this card (e.g. DevKit: two-step → laptop helper → alone) |
   | WASD / R F / Q E | fly |
   | P | autopilot on / off (any flying key also stops it) |
+  | C | camera: survey view (default, looks down at the strip being analysed) / scenic view (horizon) |
   | M | show the real litter |
   | N | new litter |
   | Tab | big camera view |
+  | G | graphics quality laptop / desktop |
+
+- **Each card opens on its recommended option** (`live_cards.ps1` lists D2, C3, S3 first); O reaches the others.
+- **Detection display (only what is drawn; the scoring is unchanged):**
+  - Each answer's detections are pinned to the **ground** (`_show_dets`): their outline or circle is
+    projected from the picture they came from onto the beach, then drawn in the *current* AI camera view.
+    So the outlines stay on the litter while the drone keeps flying during the next answer.
+  - The previous answer fades out (0.45 s) when a new one arrives; new outlines fade in (0.25 s).
+  - YOLO outlines below 35 % confidence are not drawn (`SHOW_MIN_SCORE`); they still count in the score.
+  - The AI camera view shows a status badge (`ANALYSING 1.2 s | 3 TRACKED`, `3 LITTER DETECTED`,
+    `CLEAR - NO LITTER`), a scan line while the AI works, corner brackets and a label (material + confidence)
+    per piece.
+  - The same outlines glow on the sand in the chase view (`_update_detect_mesh`, `HUMAN_ONLY_LAYER`).
+- **The autopilot waits for the AI** like a mapping drone (`_ap_hold`): it never moves more than 40 % of
+  the picture width past the last picture before that picture's answer is back. So every spot is in at
+  least two pictures (the voting needs 2), whatever the card's speed. The survey starts at the beach
+  corner nearest the drone.
+- **Challenge models** (GREENATHON Coastal-FoundationSeg, `challenge/kaggle/pipeline.py`): `live_cards.ps1`
+  adds up to 3 YOLO models found in `runs/challenge/<name>/weights/best.pt` as extra cards (keys 7–9), with
+  the `yolo:` brain. Copy the Kaggle job's `out/runs/<job>/` folders there. RF-DETR models cannot be loaded
+  by the helper yet.
 
 ## 10. Status and next tasks
 

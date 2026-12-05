@@ -7,7 +7,9 @@ extends Node3D
 ## Start the brain server first:  python scripts/brain_server.py --brains "..."
 ## Keys: W/S/A/D move, R/F up/down, Q/E turn, 1-9 choose card, O next option of that card,
 ##       P autopilot survey on/off, Tab big AI view,
-##       M markers on/off, N new beach, +/- autopilot speed, H help, Esc quit
+##       C camera survey/scenic, M markers on/off, N new beach, +/- autopilot speed, G graphics laptop/desktop,
+##       H help, Esc quit
+## Command line: -- --quality laptop|desktop (default: picked from the graphics card)
 
 const ASSETS_REL := "../../data/sim_assets/test"
 const N_LITTER := 140
@@ -22,6 +24,7 @@ const CLASS_COLORS := [Color("c8782a"), Color("b43cc8"), Color("3cc83c"), Color(
 var assets_dir := ""
 var beach := {}                  # beach.json
 var manifest := {}               # stickers list
+var photo_tiles := []            # [{tex, rect}] the survey photos (scenery.gd blends the sand around them)
 var litter := []                 # [{pos:Vector3, cls:int, name, seen, found, correct, node}]
 var false_alarms := []           # [Vector3]
 var candidates := []             # spots flagged by the AI, waiting for enough votes
@@ -44,6 +47,7 @@ var stats_label: Label
 var help_label: Label
 var big_view := false
 var show_markers := true
+var cam_mode := 0                # 0 survey view (default), 1 scenic view; key C
 
 # brain link
 var tcp := StreamPeerTCP.new()
@@ -60,6 +64,14 @@ var last_reply := {}
 var capture_xform: Transform3D
 var last_dets := []
 var frames := 0
+
+# what is DRAWN (display only; the score above still uses every detection of every answer)
+const SHOW_MIN_SCORE := 0.35     # hide very unsure YOLO outlines on screen
+const FADE_IN := 0.25
+const FADE_OUT := 0.45
+var shown := []                  # [{g: Vector3, poly: PackedVector3Array, cls, name, score, born, dead}]
+var detect_mesh: MeshInstance3D  # the same outlines glowing on the beach (chase camera only)
+var sent_t := 0.0
 
 # autopilot
 var autopilot := false
@@ -79,9 +91,11 @@ func _ready() -> void:
 	assets_dir = ProjectSettings.globalize_path("res://").path_join(ASSETS_REL).simplify_path()
 	beach = JSON.parse_string(FileAccess.get_file_as_string(assets_dir.path_join("beach/beach.json")))
 	manifest = JSON.parse_string(FileAccess.get_file_as_string(assets_dir.path_join("manifest.json")))
-	_build_environment()
 	_build_beach()
-	_build_sea()
+	# sky, sun, sea, dunes, rocks... around the survey area (scenery.gd), + FPS readout and quality switch (G)
+	var scenery := preload("res://scenery.gd").new()
+	add_child(scenery)
+	scenery.build(beach, assets_dir, photo_tiles)
 	_build_drone()
 	_build_hud()
 	beach_seed = randi()
@@ -98,26 +112,26 @@ func _ready() -> void:
 
 
 # ---------------------------------------------------------------------------------------- world
-func _build_environment() -> void:
+func _ai_environment() -> Environment:
+	# The AI camera gets its OWN plain environment, whatever the chase camera's cinematic look is:
+	# linear colours, no glow, fog, SSAO or colour grading. With the unshaded photos this means the AI
+	# sees the sand and litter exactly as they were photographed.
 	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("3d7fd6")
-	sky_mat.sky_horizon_color = Color("b9d7f0")
-	sky_mat.ground_horizon_color = Color("b9d7f0")
-	sky.sky_material = sky_mat
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR   # keep photo colours true for the AI
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, 35, 0)
-	sun.light_energy = 1.1
-	sun.shadow_enabled = true
-	add_child(sun)
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("b9d7f0")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("b9d7f0")
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_exposure = 1.0
+	env.glow_enabled = false
+	env.fog_enabled = false
+	env.volumetric_fog_enabled = false
+	env.ssao_enabled = false
+	env.ssil_enabled = false
+	env.ssr_enabled = false
+	env.sdfgi_enabled = false
+	env.adjustment_enabled = false
+	return env
 
 
 func _tex(path: String, mipmaps := true) -> ImageTexture:
@@ -144,11 +158,10 @@ func _photo_material(tex: Texture2D, alpha := false) -> StandardMaterial3D:
 
 
 func _build_beach() -> void:
-	var far_tex: Texture2D = null
+	# the survey area: real photos, unshaded (the ground around it is in scenery.gd)
 	for ch in beach["chunks"]:
 		var tex := _tex(assets_dir.path_join("beach/" + ch["file"]))
-		if far_tex == null:
-			far_tex = tex
+		photo_tiles.append({"tex": tex, "rect": Rect2(ch["x_m"], ch["z_m"], ch["w_m"], ch["d_m"])})
 		var mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
 		pm.size = Vector2(ch["w_m"], ch["d_m"])
@@ -157,53 +170,6 @@ func _build_beach() -> void:
 		mi.position = Vector3(ch["x_m"] + ch["w_m"] / 2.0, 0.0, ch["z_m"] + ch["d_m"] / 2.0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
-	# surrounding sand (lower detail) so the beach does not end abruptly
-	var around := MeshInstance3D.new()
-	var big := PlaneMesh.new()
-	big.size = Vector2(200, 120)
-	around.mesh = big
-	var m := _photo_material(far_tex)
-	m.uv1_scale = Vector3(14, 8, 1)
-	m.albedo_color = Color(0.92, 0.9, 0.85)
-	around.material_override = m
-	around.position = Vector3(beach["width_m"] / 2.0, -0.02, 60.0 - 1.0)
-	add_child(around)
-
-
-func _build_sea() -> void:
-	var sh := Shader.new()
-	sh.code = """
-shader_type spatial;
-uniform vec4 deep : source_color = vec4(0.02, 0.27, 0.45, 1.0);
-uniform vec4 shallow : source_color = vec4(0.18, 0.62, 0.66, 1.0);
-varying float h;
-void vertex() {
-	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	h = sin(w.x * 0.6 + TIME * 1.3) * 0.05 + sin(w.z * 0.9 + TIME * 1.7) * 0.04;
-	VERTEX.y += h;
-}
-void fragment() {
-	vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float shore = clamp(1.0 + w.z / 12.0, 0.0, 1.0);
-	ALBEDO = mix(deep.rgb, shallow.rgb, shore);
-	float foam = smoothstep(0.75, 1.0, shore) * (0.5 + 0.5 * sin(w.x * 2.0 + TIME * 2.0));
-	ALBEDO = mix(ALBEDO, vec3(0.95), foam * 0.6);
-	ROUGHNESS = 0.08;
-	METALLIC = 0.0;
-	SPECULAR = 0.7;
-}
-"""
-	var mat := ShaderMaterial.new()
-	mat.shader = sh
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(260, 160)
-	pm.subdivide_width = 200
-	pm.subdivide_depth = 120
-	var sea := MeshInstance3D.new()
-	sea.mesh = pm
-	sea.material_override = mat
-	sea.position = Vector3(beach["width_m"] / 2.0, -0.04, -80.0 + 0.6)
-	add_child(sea)
 
 
 func _fresh_beach() -> void:
@@ -225,6 +191,7 @@ func _scatter_litter(n: int) -> void:
 	litter.clear()
 	false_alarms.clear()
 	candidates.clear()
+	shown.clear()
 	var items: Array = manifest["cutouts"].duplicate()
 	items.shuffle()
 	var placed := 0
@@ -312,6 +279,7 @@ func _build_drone() -> void:
 	ai_cam = Camera3D.new()
 	ai_cam.fov = CAM_FOV
 	ai_cam.cull_mask = 1             # the AI only sees the beach and the litter (layer 1)
+	ai_cam.environment = _ai_environment()
 	ai_view.add_child(ai_cam)
 
 	chase_cam = Camera3D.new()
@@ -328,14 +296,21 @@ func _process(delta: float) -> void:
 	# (turn with the drone, then tilt 90 degrees down; no wobble: a gimbal keeps it level)
 	ai_cam.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -PI / 2.0),
 		drone.global_position + Vector3(0, -0.06, 0))
-	# chase camera
-	var back := Basis(Vector3.UP, yaw) * Vector3(0, 2.2, 4.0)
+	# chase camera: C switches between the SURVEY view (looks down at the strip the AI is analysing, so the
+	# detection outlines appear on the litter) and the SCENIC view (horizon, sea, mountains)
+	var survey := cam_mode == 0
+	var back := Basis(Vector3.UP, yaw) * (Vector3(0, 3.0, 5.5) if survey else Vector3(0, 2.2, 4.0))
 	var target := drone.global_position + back
 	chase_cam.global_position = chase_cam.global_position.lerp(target, clamp(delta * 3.0, 0, 1))
-	chase_cam.look_at(drone.global_position + Vector3(0, -0.5, 0), Vector3.UP)
+	var look := Basis(Vector3.UP, yaw) * Vector3(0, 0, -2.5)
+	if survey:
+		chase_cam.look_at(Vector3(drone.global_position.x + look.x, 0.0, drone.global_position.z + look.z), Vector3.UP)
+	else:
+		chase_cam.look_at(drone.global_position + Basis(Vector3.UP, yaw) * Vector3(0, -0.8, -4.0), Vector3.UP)
 	for r in rotors:
 		r.rotation.y += delta * 60.0
 	_brain_link()
+	_update_detect_mesh()
 	_update_hud()
 
 
@@ -355,6 +330,8 @@ func _fly(delta: float) -> void:
 			if wp_i >= waypoints.size():
 				autopilot = false
 				_save_survey_report()
+		elif _ap_hold():
+			pass   # hover: the AI has not answered yet and the next picture would leave a gap
 		else:
 			var step: Vector3 = to.normalized() * min(ap_speed * delta, to.length())
 			drone.global_position += step
@@ -400,6 +377,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif k == KEY_TAB:
 		big_view = not big_view
 		_layout_hud()
+	elif k == KEY_C:
+		cam_mode = 1 - cam_mode
 	elif k == KEY_M:
 		show_markers = not show_markers
 		marker_root.visible = show_markers
@@ -430,14 +409,31 @@ func _start_autopilot() -> void:
 	var W: float = beach["width_m"]
 	var D: float = beach["depth_m"]
 	var z := 1.0 + footprint / 2.0
-	var left := true
+	# start at the corner nearest to the drone (no long flight to the start, which is slow with chip cards)
+	var left := drone.global_position.x < W / 2.0
+	var lanes := []
 	while z < D:
-		waypoints.append(Vector3(1.0 if left else W - 1.0, alt, z))
-		waypoints.append(Vector3(W - 1.0 if left else 1.0, alt, z))
-		left = not left
+		lanes.append(z)
 		z += lane
+	if drone.global_position.z > D / 2.0:
+		lanes.reverse()
+	for lz in lanes:
+		waypoints.append(Vector3(1.0 if left else W - 1.0, alt, lz))
+		waypoints.append(Vector3(W - 1.0 if left else 1.0, alt, lz))
+		left = not left
 	wp_i = 0
 	autopilot = true
+
+
+func _ap_hold() -> bool:
+	# Like a real mapping drone: keep flying while the AI works, but never move more than 40% of a
+	# picture's width past the last picture before its answer is back. So every spot is in at least two
+	# pictures (the voting needs 2). Fast cards never wait; slow cards (chips) take longer but see everything.
+	if not (connected and waiting and sent_t > 0.0):
+		return false
+	var d := Vector2(ai_cam.global_position.x - capture_xform.origin.x,
+		ai_cam.global_position.z - capture_xform.origin.z).length()
+	return d > 0.4 * _footprint()
 
 
 # ---------------------------------------------------------------------------------------- cards / options
@@ -510,6 +506,7 @@ func _brain_link() -> void:
 					last_reply = r
 					last_dets = r.get("dets", [])
 					_score(last_dets, capture_xform)
+					_show_dets(last_dets, capture_xform)
 					frames += 1
 		return
 	if brains.is_empty():
@@ -522,6 +519,7 @@ func _brain_link() -> void:
 		"footprint_m": _footprint(), "brain": brains[brain_idx]["name"]}
 	_send(hdr, img.get_data())
 	waiting = true
+	sent_t = _now()
 
 
 func _send(hdr: Dictionary, payload: PackedByteArray) -> void:
@@ -615,6 +613,7 @@ func _confirm(cand: Dictionary) -> void:
 	if best != null:
 		cand["gt"] = best
 		best["found"] = true
+		best["seen"] = true     # found at the picture edge: it was seen too (keeps recall <= 100 %)
 		best["correct"] = _majority(cand) == best["cls"]
 		_add_ring(best)
 	else:
@@ -658,6 +657,7 @@ func _build_hud() -> void:
 	hud.add_child(ai_rect)
 	overlay = Control.new()
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.clip_contents = true
 	overlay.draw.connect(_draw_overlay)
 	hud.add_child(overlay)
 	minimap = Control.new()
@@ -667,7 +667,7 @@ func _build_hud() -> void:
 	stats_label = _label(18)
 	hud.add_child(stats_label)
 	help_label = _label(15)
-	help_label.text = "W/S/A/D move   R/F up/down   Q/E turn   Shift fast\n1-9 choose card   O next option of this card (same beach, fresh score)\nP autopilot on/off (or any flying key)   +/- autopilot speed\nTab big AI view   M markers   N new beach   H help   Esc quit"
+	help_label.text = "W/S/A/D move   R/F up/down   Q/E turn   Shift fast\n1-9 choose card   O next option of this card (same beach, fresh score)\nP autopilot on/off (or any flying key)   +/- autopilot speed\nTab big AI view   C camera survey/scenic   M markers   N new beach   G graphics laptop/desktop   H help   Esc quit"
 	hud.add_child(help_label)
 	_layout_hud()
 
@@ -695,34 +695,183 @@ func _layout_hud() -> void:
 	help_label.position = Vector2(370, vs.y - 80)
 
 
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+func _show_dets(dets: Array, xf: Transform3D) -> void:
+	# Pin every detection of this answer to the BEACH (ground coordinates), so its outline stays on the
+	# litter while the drone keeps flying during the next (slow) answer. The previous answer fades out.
+	var now := _now()
+	var keep := []
+	for e in shown:
+		if e["dead"] < 0.0:
+			e["dead"] = now
+		if now - float(e["dead"]) < FADE_OUT:
+			keep.append(e)
+	shown = keep
+	for d in dets:
+		var sc := float(d.get("score", -1.0))
+		if sc >= 0.0 and sc < SHOW_MIN_SCORE:
+			continue
+		var g := _pixel_to_ground(d["x"], d["y"], xf)
+		g.y = 0
+		if not _in_survey_area(g):
+			continue
+		var poly := PackedVector3Array()
+		for q in d.get("poly", []):
+			var pg := _pixel_to_ground(float(q[0]), float(q[1]), xf)
+			poly.append(Vector3(pg.x, 0, pg.z))
+		shown.append({"g": g, "poly": poly, "cls": int(d["cls"]), "name": str(d["name"]), "score": sc,
+			"born": now, "dead": -1.0})
+
+
+func _alpha(e: Dictionary, now: float) -> float:
+	var a := clampf((now - float(e["born"])) / FADE_IN, 0.0, 1.0)
+	if e["dead"] >= 0.0:
+		a *= clampf(1.0 - (now - float(e["dead"])) / FADE_OUT, 0.0, 1.0)
+	return a
+
+
+func _ring(center: Vector3, r: float, n: int = 28) -> PackedVector3Array:
+	var pts := PackedVector3Array()
+	for i in n:
+		var t := TAU * i / n
+		pts.append(center + Vector3(cos(t) * r, 0, sin(t) * r))
+	return pts
+
+
+func _update_detect_mesh() -> void:
+	# the same outlines as glowing ribbons on the sand, for the chase camera (never seen by the AI camera)
+	if detect_mesh == null:
+		detect_mesh = MeshInstance3D.new()
+		detect_mesh.mesh = ImmediateMesh.new()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.render_priority = 10       # drawn after the (see-through) litter and beach photos, so never hidden by them
+		detect_mesh.material_override = m
+		detect_mesh.layers = HUMAN_ONLY_LAYER
+		detect_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(detect_mesh)
+	var im := detect_mesh.mesh as ImmediateMesh
+	im.clear_surfaces()
+	var now := _now()
+	var started := false
+	for e in shown:
+		var a := _alpha(e, now)
+		if a <= 0.01:
+			continue
+		var pv: PackedVector3Array = e["poly"]
+		var pts: PackedVector3Array = pv if pv.size() >= 3 else _ring(e["g"], 0.17)
+		if not started:
+			im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+			started = true
+		var col: Color = CLASS_COLORS[e["cls"]].lightened(0.3)
+		var lo := Color(col, 0.95 * a)
+		var hi := Color(col, 0.0)
+		var up := Vector3(0, 0.09, 0)      # a low glowing wall: readable from the chase camera's low angle
+		for i in pts.size():
+			var p0: Vector3 = pts[i] + Vector3(0, 0.012, 0)
+			var p1: Vector3 = pts[(i + 1) % pts.size()] + Vector3(0, 0.012, 0)
+			var side := (p1 - p0).cross(Vector3.UP).normalized() * 0.022
+			if side == Vector3.ZERO:
+				continue
+			im.surface_set_color(lo)            # band on the sand
+			for v in [p0 - side, p0 + side, p1 + side, p0 - side, p1 + side, p1 - side]:
+				im.surface_add_vertex(v)
+			for v in [[p0, lo], [p1, lo], [p1 + up, hi], [p0, lo], [p1 + up, hi], [p0 + up, hi]]:   # wall, fading up
+				im.surface_set_color(v[1])
+				im.surface_add_vertex(v[0])
+	if started:
+		im.surface_end()
+
+
 func _draw_overlay() -> void:
+	# Professional detection view: outlines pinned to the beach, confidence chips, fade in/out,
+	# and a scan line while the AI works on the next picture.
 	var s := overlay.size
-	overlay.draw_rect(Rect2(Vector2.ZERO, s), Color.WHITE, false, 2.0)
-	var n := int(last_reply.get("tiles", 1))
-	for i in range(1, n):   # tile grid the brain used
-		overlay.draw_line(Vector2(s.x * i / n, 0), Vector2(s.x * i / n, s.y), Color(1, 1, 1, 0.25), 1.0)
-		overlay.draw_line(Vector2(0, s.y * i / n), Vector2(s.x, s.y * i / n), Color(1, 1, 1, 0.25), 1.0)
 	var font := ThemeDB.fallback_font
-	for d in last_dets:
-		var p := Vector2(d["x"] * s.x, d["y"] * s.y)
-		var c: Color = CLASS_COLORS[int(d["cls"])]
-		var poly: Array = d.get("poly", [])
-		if poly.size() >= 3:
-			# YOLO cards: the outline of the piece, closed polygon
-			var pts := PackedVector2Array()
-			for q in poly:
-				pts.append(Vector2(float(q[0]) * s.x, float(q[1]) * s.y))
-			if not Geometry2D.triangulate_polygon(pts).is_empty():     # see-through fill (skips broken shapes)
-				overlay.draw_colored_polygon(pts, Color(c, 0.4))
-			pts.append(pts[0])
-			overlay.draw_polyline(pts, c, 2.5, true)
+	var now := _now()
+	var xf := ai_cam.global_transform
+	var n_vis := 0
+	for e in shown:
+		var a := _alpha(e, now)
+		if a <= 0.01:
+			continue
+		var c: Color = CLASS_COLORS[e["cls"]].lightened(0.15)
+		var poly: PackedVector3Array = e["poly"]
+		var pts := PackedVector2Array()
+		var src: PackedVector3Array = poly if poly.size() >= 3 else _ring(e["g"], 0.17)
+		for q in src:
+			var uv := _ground_to_pixel(q, xf)
+			pts.append(uv * s)
+		var bb := Rect2(pts[0], Vector2.ZERO)
+		for p in pts:
+			bb = bb.expand(p)
+		if not Rect2(Vector2.ZERO, s).intersects(bb):
+			continue
+		if e["dead"] < 0.0:
+			n_vis += 1
+		if poly.size() >= 3 and not Geometry2D.triangulate_polygon(pts).is_empty():
+			overlay.draw_colored_polygon(pts, Color(c, 0.28 * a))     # see-through fill
+		var closed := pts.duplicate()
+		closed.append(pts[0])
+		overlay.draw_polyline(closed, Color(0, 0, 0, 0.55 * a), 4.5, true)   # dark halo: readable on bright sand
+		overlay.draw_polyline(closed, Color(c, a), 2.2, true)
+		# corner brackets around the object
+		var g := bb.grow(6.0)
+		var k := minf(14.0, minf(g.size.x, g.size.y) * 0.35)
+		for corner in [[g.position, Vector2(1, 1)], [Vector2(g.end.x, g.position.y), Vector2(-1, 1)],
+				[Vector2(g.position.x, g.end.y), Vector2(1, -1)], [g.end, Vector2(-1, -1)]]:
+			var o: Vector2 = corner[0]
+			var dir: Vector2 = corner[1]
+			overlay.draw_line(o, o + Vector2(dir.x * k, 0), Color(1, 1, 1, 0.9 * a), 2.0)
+			overlay.draw_line(o, o + Vector2(0, dir.y * k), Color(1, 1, 1, 0.9 * a), 2.0)
+		# label chip: material + confidence
+		var sc := float(e["score"])
+		var label: String = str(e["name"]).to_upper() + ("" if sc < 0.0 else "  %d%%" % int(round(sc * 100.0)))
+		var fs := 13
+		var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var lp := Vector2(g.position.x, g.position.y - 20)
+		if lp.y < 2:
+			lp.y = g.end.y + 3
+		lp.x = clampf(lp.x, 2.0, maxf(2.0, s.x - tw - 14.0))     # keep the label inside the view
+		overlay.draw_rect(Rect2(lp, Vector2(tw + 12, 18)), Color(c.darkened(0.45), 0.85 * a))
+		overlay.draw_rect(Rect2(lp, Vector2(3, 18)), Color(c, a))
+		overlay.draw_string(font, lp + Vector2(7, 14), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, a))
+	# frame + status badge
+	overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, 0.8), false, 2.0)
+	var status := "AI OFFLINE"
+	var sc_col := Color("9a9a9a")
+	if connected and frames > 0:
+		if waiting:
+			var y := fmod((now - sent_t) * 0.9, 1.0) * s.y    # scan line while the AI works
+			for i in 18:
+				overlay.draw_line(Vector2(0, y - i * 2.0), Vector2(s.x, y - i * 2.0), Color(0.3, 0.9, 1.0, 0.12 * (1.0 - i / 18.0)), 2.0)
+			overlay.draw_line(Vector2(0, y), Vector2(s.x, y), Color(0.4, 0.95, 1.0, 0.7), 1.5)
+			status = "ANALYSING  %.1f s" % (now - sent_t)
+			sc_col = Color("4fe3ff")
+		elif n_vis > 0:
+			status = "%d LITTER DETECTED" % n_vis
+			sc_col = Color("3dff8a")
 		else:
-			# chip cards: only a position (grid detector), drawn as a circle
-			overlay.draw_arc(p, 16.0, 0, TAU, 24, c, 3.0)
-		var sc := float(d["score"])
-		var label: String = d["name"] if sc < 0.0 else "%s %.2f" % [d["name"], sc]
-		overlay.draw_string(font, p + Vector2(18, -6), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c)
-	overlay.draw_string(font, Vector2(8, s.y - 10), "AI camera (what the brain sees)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+			status = "CLEAR - NO LITTER"
+			sc_col = Color("ffffff")
+		if waiting and n_vis > 0:
+			status += "   |   %d TRACKED" % n_vis
+	elif connected:
+		status = "CONNECTING"
+	var bw := font.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 30
+	overlay.draw_rect(Rect2(Vector2(8, 8), Vector2(bw, 24)), Color(0, 0, 0, 0.6))
+	var blink := 0.55 + 0.45 * sin(now * 6.0) if waiting else 1.0
+	overlay.draw_circle(Vector2(20, 20), 5.0, Color(sc_col, blink))
+	overlay.draw_string(font, Vector2(32, 25), status, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, sc_col)
+	var cap := "AI CAMERA  |  %s" % (str(brains[brain_idx]["name"]) if not brains.is_empty() else "-")
+	overlay.draw_rect(Rect2(Vector2(8, s.y - 30), Vector2(font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 16, 22)), Color(0, 0, 0, 0.6))
+	overlay.draw_string(font, Vector2(16, s.y - 14), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 
 
 func _draw_minimap() -> void:
@@ -793,7 +942,7 @@ func _update_hud() -> void:
 			("  (chip %.0f ms)" % last_reply["chip_ms"]) if last_reply.get("chip_ms", 0) > 0 else "",
 			last_reply.get("tiles", 1), last_dets.size()]
 	t += "altitude %.1f m | camera covers %.1f m (%s)%s\n" % [alt, fpm, scale_ok,
-		"  | AUTOPILOT %.1f m/s" % ap_speed if autopilot else ""]
+		("  | AUTOPILOT %.1f m/s%s" % [ap_speed, "  (hovering: waiting for the AI)" if _ap_hold() else ""]) if autopilot else ""]
 	t += "\nLITTER on beach: %d   seen: %d\nfound: %d (%.0f%%)   right material: %d   false alarms: %d\nprecision %.0f%%   recall %.0f%%" % [
 		litter.size(), c["seen"], c["found"], 100.0 * recall, c["correct"], c["fa"], 100.0 * precision, 100.0 * recall]
 	stats_label.text = t
