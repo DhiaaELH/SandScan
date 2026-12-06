@@ -440,3 +440,24 @@ Exports: ONNX, NCNN FP16 (phone), OpenVINO INT8; TensorRT is built on the Jetson
 Board measurements (PDF part P5): `challenge/kaggle/board_bench.py` (FPS, latency p50/p95, RAM, power,
 J/picture, temperature, throttling). Reference on the RTX 5060 (PyTorch FP32): 51.8 FPS, p95 22.5 ms.
 Presentation numbers: `sim/beach_sim/mission/pitch_data.json` ("challenge", "dataset", "baseline", "test").
+
+**Phone showcase (the final model running on an Android phone).** `phone_showcase.ps1` starts a small
+server on the laptop (`scripts/phone_showcase.py` + `.html`, port 8766). The phone opens the address it prints
+in Chrome. The model runs **on the phone**, inside Chrome, with ONNX Runtime Web 1.31 (the phone's graphics
+chip with WebGPU, or its processor with WebAssembly). The laptop only sends the page, the ONNX file
+(`challenge/results/final/s_base_s0.onnx`, the same weights as card 7) and the test pictures, and computes nothing.
+- **Pictures:** the 587 jury test pictures with no copy in training (`challenge/results/test_split.json`
+  "clean"), read from the Roboflow download (`%USERPROFILE%\datasets\coastal_litter_v1\yolo`, `--data` to
+  change; fallback `data\jury\test`). Swipe, Prev / Next or Auto-play to cycle through them.
+- **Shown:** outlines coloured like the ESP32 page (green right material, amber wrong material, red false
+  alarm, dashed missed); speed measured live on the phone; the official jury-test scores (mask mAP50-95,
+  mAP50, mIoU from `runs/challenge/final_yolo26s/metrics.json`); the session's found / right / false alarms.
+- **Same answers as the PC:** the page decodes the model like Ultralytics (confidence 0.56 like card 7,
+  per-class NMS 0.7, outlines from the 32 prototypes). Checked in Edge on 6 pictures: same pieces, classes and
+  scores as `best.pt`, outline areas within 1 %. `?selftest=N` sends the page's answers for the first N
+  pictures to `runs/phone_showcase/reports.jsonl`.
+- **Speed:** Chrome allows the graphics chip and several processor cores only on a "secure" page. Over WiFi
+  (http) the page falls back to one processor core (several seconds per picture). To get the fast mode, in
+  Chrome on the phone open `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, enter the address
+  (e.g. `http://192.168.0.107:8766`), set it to Enabled and relaunch Chrome.
+- The browser AI engine is downloaded once into `runs/phone_showcase/ort/` (not in git).

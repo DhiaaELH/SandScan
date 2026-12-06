@@ -25,27 +25,72 @@ const SIM_SIZE := Vector2(9.6, 5.4)
 const DISSOLVE := 0.9
 const PRICE_LABEL := {"C3": "below", "S2": "left", "P1": "left", "J2": "above_left", "J1": "below_left"}
 
+# A 5-minute pitch: 11 slides, about 25 seconds each. Every slide carries a one-sentence headline (bottom left) and
+# the points the speaker says ("points": [bold lead, sentence]; "box": [x, y, width] as fractions of the screen,
+# "cols": columns, "dim": darkens a bright scene). "boards" is one slide in 4 clicks: each click slots another
+# board into the drone's pod. Slides marked "appendix" would show after "Thank you" as backup.
+# The code of older slides (first, gallery, baseline, teacher, esp32cam, esp32s3, pizero, jetson, mission) is still
+# below: add their entry back here to show them again.
 const SLIDES := [
-	{"id": "dawn", "chapter": "Prologue", "light": "dawn", "dur": 13.0, "title": "SandScan", "line": "Every piece counts"},
-	{"id": "first", "chapter": "First find", "light": "morning", "dur": 13.0, "title": "", "line": "One drone, one $15 board, the AI on board"},
-	{"id": "data", "chapter": "P1 · The data", "light": "morning", "dur": 15.0, "title": "", "line": "Balanced data, tested on never-seen images"},
-	{"id": "gallery", "chapter": "Recognition", "light": "late", "dur": 22.5, "steps": 5, "title": "", "line": "What the $15 board sees in one picture"},
-	{"id": "baseline", "chapter": "P2 · Baseline", "light": "morning", "dur": 14.0, "title": "", "line": "Baseline: YOLO26 small, no foundation model"},
-	{"id": "teacher", "chapter": "P3 · Foundation model", "light": "late", "dur": 16.0, "title": "", "line": "SAM 2 as the teacher"},
-	{"id": "ablation", "chapter": "P3 · Ablation", "light": "noon", "dur": 15.0, "title": "", "line": "What each idea is worth, over 4 seeds"},
-	{"id": "test", "chapter": "P4 · Test", "light": "noon", "dur": 13.0, "title": "", "line": "1,440 never-seen test images"},
-	{"id": "bench_acc", "chapter": "Benchmark  1 / 2", "light": "noon", "dur": 14.0, "title": "", "line": "Our boards: accuracy on never-seen images"},
-	{"id": "bench_cost", "chapter": "Benchmark  2 / 2", "light": "noon", "dur": 14.0, "title": "", "line": "What it costs on the board"},
-	{"id": "esp32cam", "chapter": "Hardware  1 / 4", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
-	{"id": "esp32s3", "chapter": "Hardware  2 / 4", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
-	{"id": "pizero", "chapter": "Hardware  3 / 4", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
-	{"id": "jetson", "chapter": "Hardware  4 / 4", "light": "afternoon", "dur": 18.0, "title": "", "line": "The final model, on a Jetson"},
-	{"id": "embedded", "chapter": "P5 · Embedded", "light": "noon", "dur": 15.0, "title": "", "line": "Every embedded criterion, final model"},
-	{"id": "price", "chapter": "Trade-off", "light": "night", "dur": 14.0, "title": "", "line": "Accuracy for the price"},
-	{"id": "sim", "chapter": "The simulator", "light": "late", "dur": 20.0, "title": "", "line": "Our test bench: the drone simulator"},
-	{"id": "mission", "chapter": "Mission", "light": "day", "dur": 24.0, "title": "", "line": "Simulated mission"},
-	{"id": "sunset", "chapter": "Epilogue", "light": "sunset", "dur": 14.0, "title": "Thank you", "line": "SandScan · Greenathon 1.0"},
+	{"id": "dawn", "chapter": "The problem", "light": "dawn", "dur": 13.0, "title": "SandScan",
+		"line": "A drone that maps beach litter, with the AI on board",
+		"box": [0.585, 0.17, 0.35], "points": [
+			["The problem.", "Plastic, glass and metal pile up on Mediterranean beaches. Today, litter is counted by hand: slow, costly and incomplete."],
+			["Our answer.", "A drone photographs the beach. An AI model outlines every piece of litter and names its material, among 7 classes."],
+			["The result.", "Clean-up teams get a map: where the litter is, how much there is, and what it is made of."]]},
+	{"id": "data", "chapter": "P1 · The data", "light": "morning", "dur": 15.0, "title": "", "dim": 0.12,
+		"line": "9,539 real drone photos, balanced and split fairly",
+		"box": [0.62, 0.165, 0.33], "fs": 22.0, "points": [
+			["The jury's dataset.", "9,539 drone photos of Tunisian beaches, with 20,767 pieces of litter outlined by hand, in 7 materials."],
+			["A fair split.", "7,624 photos to train, 475 to tune, 1,440 kept aside for the final test: never used to train or to choose."],
+			["Imbalance fixed.", "Plastic outnumbered wood 9.5 to 1. Repeating the rare materials in training brings it to 6.2 to 1."],
+			["Leak check.", "Some test photos are rotated copies of training photos. 587 have no copy at all: we score them separately."]]},
+	{"id": "ablation", "chapter": "P2 · P3 · The model", "light": "noon", "dur": 13.0, "title": "",
+		"line": "YOLO26 small, checked against a foundation-model teacher",
+		"box": [0.044, 0.475, 0.9], "cols": 2, "fs": 22.0, "points": [
+			["Baseline (P2).", "YOLO26 small segmentation: 11.4 M parameters, pre-trained on COCO, trained for 9 epochs with PyTorch and Ultralytics on Kaggle GPUs."],
+			["Foundation model (P3).", "SAM 2.1, from Meta, redrew all 16,362 training masks from their boxes. Our model then learned from these teacher masks."],
+			["What we learned.", "It finds the litter just as well (mAP50 91.6 vs 92.0), but SAM's outlines differ from the human ones the jury scores against: −9 points."],
+			["Our decision.", "We kept the baseline recipe, chosen on validation only. It also beats the older YOLO11 small by 1.4 points."]]},
+	{"id": "test", "chapter": "P4 · Results", "light": "noon", "dur": 13.0, "title": "", "dim": 0.42,
+		"line": "75.3 % mask mAP on 1,440 photos it never saw",
+		"box": [0.6, 0.165, 0.35], "points": [
+			["Scored like the jury.", "The official COCO scorer, against the outlines people drew, on all 1,440 test photos."],
+			["Stable.", "Four training runs with different random seeds: 75.5, 75.2, 75.3 and 75.3. The result is not luck."],
+			["No memorising.", "74.6 % on the 587 photos with no copy in training: almost the same score."]]},
+	{"id": "embedded", "chapter": "P5 · Embedded", "light": "noon", "dur": 13.0, "title": "",
+		"line": "The final model runs on real hardware",
+		"box": [0.044, 0.5, 0.9], "cols": 3, "fs": 22.0, "points": [
+			["Smaller, not worse.", "The 16-bit and 8-bit versions score 77.0 and 77.2, against 76.6 for the full model: compression costs no accuracy."],
+			["Live on a phone.", "The final model runs inside Chrome on our Android phone, with ONNX Runtime Web. Ask us for the demo."],
+			["Fast enough to fly.", "51.8 FPS on a desktop GPU. On a Jetson Orin Nano, an estimated 55–80 FPS: the top level of the challenge grid."]]},
+	{"id": "boards", "chapter": "Hardware · one drone, four brains", "light": "afternoon", "dur": 16.0, "steps": 4, "title": "",
+		"line": "One drone, four brains: from $8 to $250",
+		"box": [0.665, 0.17, 0.29], "fs": 22.0, "points": [
+			["Swap the brain.", "The board in the drone's pod runs the AI. We built a version for each budget."],
+			["Same exam for all.", "Every board is scored on the same never-seen photos. For the chips, we reproduce their exact integer maths."]]},
+	{"id": "bench_acc", "chapter": "Hardware · accuracy", "light": "noon", "dur": 12.0, "title": "",
+		"line": "More money buys accuracy, up to a point"},
+	{"id": "bench_cost", "chapter": "Hardware · cost of running", "light": "noon", "dur": 12.0, "title": "",
+		"line": "Speed, memory and energy on each board"},
+	{"id": "price", "chapter": "Hardware · our choice", "light": "night", "dur": 12.0, "title": "",
+		"line": "A board for every budget",
+		"box": [0.655, 0.17, 0.3], "points": [
+			["Best under $20.", "The $15 Raspberry Pi Zero 2 W names the material right 75.2 % of the time, with outlines."],
+			["Cheapest.", "The $8 ESP32-CAM still reaches 55.3 %, with everything on the chip."],
+			["Most accurate.", "A $250 Jetson reaches 78.3 %: only 3 more points for $235 more."]]},
+	{"id": "sim", "chapter": "Simulation", "light": "late", "dur": 16.0, "title": "",
+		"line": "Our test bench: a 3D drone simulator"},
+	{"id": "sunset", "chapter": "Summary", "light": "sunset", "dur": 12.0, "title": "Thank you",
+		"line": "SandScan · Greenathon 1.0",
+		"box": [0.62, 0.17, 0.33], "points": [
+			["Data.", "9,539 jury photos, balanced, with a leak-free test."],
+			["Model.", "YOLO26 small: 75.3 % mask mAP50-95 on 1,440 never-seen photos."],
+			["Hardware.", "From an $8 chip to a Jetson, tested on a real ESP32 and on a phone."]]},
 ]
+const TECH := ["Python · PyTorch · Ultralytics YOLO26 · SAM 2.1 · Kaggle GPUs",
+	"ONNX · TensorRT · NCNN · OpenVINO · TensorFlow Lite Micro (ESP32)",
+	"ONNX Runtime Web (phone) · Godot 4 (simulator and this presentation)"]
 
 var beach: Dictionary
 var manifest: Dictionary
@@ -112,6 +157,7 @@ var blend_len := BLEND
 var gallery := {}
 var gal_panels: Array = []
 var gal_step_locked := -1
+var tour_locked := -1               # boards slide: the step whose locks are on screen
 var gal_static := false
 var sim_frames: Array = []
 var sim_tex: ImageTexture
@@ -120,6 +166,7 @@ var sim_frame := -1
 var sim_noted := {}
 var veil: TextureRect
 var veil_a := 0.0
+var points_bottom := 0.0            # where the speaker points end (fraction of the screen height), checked by --auto
 
 
 # ======================================================================================== set-up
@@ -431,30 +478,105 @@ func _build_boards() -> void:
 		holder.rotation.x = PI
 		holder.visible = false
 		boards[key] = holder
-	# Jetson: no free 3D model; a holographic card marked "estimate"
-	jetson_card = Node3D.new()
+	# Jetson: no free 3D model, so we build the developer kit from boxes (100 × 79 mm carrier, module, finned
+	# heatsink, fan, ports), components facing the ground like the other boards
+	jetson_card = _build_jetson()
 	pod.add_child(jetson_card)
-	var q := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.1, 0.079)
-	q.mesh = qm
-	var hm := StandardMaterial3D.new()
-	hm.albedo_color = Color(0.05, 0.055, 0.06, 0.82)
-	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	hm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	q.material_override = hm
-	q.rotation_degrees = Vector3(0, 0, 0)
-	jetson_card.add_child(q)
-	var l := Label3D.new()
-	l.text = "NVIDIA Jetson\nOrin Nano Super\n\nfinal model · YOLO26s-seg\nspeed estimated"
-	l.font_size = 48
-	l.pixel_size = 0.00022
-	l.modulate = INK
-	l.position = Vector3(0, 0, 0.002)
-	jetson_card.add_child(l)
-	jetson_card.position = Vector3(0, -0.06, 0)
 	jetson_card.visible = false
+
+
+func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
+
+
+func _mat(c: Color, metal := 0.0, rough := 0.6) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.metallic = metal
+	m.roughness = rough
+	return m
+
+
+func _build_jetson() -> Node3D:
+	# NVIDIA Jetson Orin Nano developer kit, simplified; y = 0 is the top of the carrier (against the pod plate)
+	var root := Node3D.new()
+	var pcb := _mat(Color(0.05, 0.09, 0.07), 0.1, 0.55)
+	var sink := _mat(Color(0.07, 0.07, 0.08), 0.7, 0.35)
+	var steel := _mat(Color(0.72, 0.73, 0.75), 0.9, 0.3)
+	var black := _mat(Color(0.03, 0.03, 0.035), 0.0, 0.5)
+	var gold := _mat(Color(0.83, 0.65, 0.3), 0.9, 0.3)
+	_box(root, Vector3(0.1, 0.0016, 0.079), Vector3(0, -0.0008, 0), pcb)                     # carrier board
+	_box(root, Vector3(0.0696, 0.0012, 0.045), Vector3(0, -0.0045, -0.008), pcb)            # module (SO-DIMM)
+	_box(root, Vector3(0.062, 0.003, 0.045), Vector3(0, -0.0066, -0.008), sink)            # heatsink base
+	for i in 13:                                                                             # fins
+		_box(root, Vector3(0.0018, 0.011, 0.045), Vector3(-0.0285 + i * 0.00475, -0.013, -0.008), sink)
+	var fan := Node3D.new()                                                                 # fan, spins on stage
+	fan.position = Vector3(0, -0.0195, -0.008)
+	root.add_child(fan)
+	var ring := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.019
+	cy.bottom_radius = 0.019
+	cy.height = 0.002
+	ring.mesh = cy
+	ring.material_override = black
+	root.add_child(ring)
+	ring.position = Vector3(0, -0.0188, -0.008)
+	var blades := Node3D.new()
+	fan.add_child(blades)
+	for i in 7:
+		var bl := _box(blades, Vector3(0.016, 0.0006, 0.006), Vector3(0, 0, 0), black)
+		bl.position = Vector3(cos(i * TAU / 7) * 0.0095, -0.0012, sin(i * TAU / 7) * 0.0095)
+		bl.rotation = Vector3(0.35, -i * TAU / 7, 0)
+	var hub := MeshInstance3D.new()
+	var hc := CylinderMesh.new()
+	hc.top_radius = 0.0065
+	hc.bottom_radius = 0.0065
+	hc.height = 0.0022
+	hub.mesh = hc
+	hub.material_override = _mat(Color(0.12, 0.12, 0.13), 0.2, 0.4)
+	hub.position = Vector3(0, -0.0013, 0)
+	blades.add_child(hub)
+	root.set_meta("fan", blades)
+	# ports on the back edge: 4 × USB, Ethernet, DisplayPort, power jack; 40-pin header on the side
+	for i in 2:
+		_box(root, Vector3(0.0145, 0.0155, 0.017), Vector3(-0.03 + i * 0.018, -0.0094, 0.0315), steel)
+	_box(root, Vector3(0.016, 0.0135, 0.021), Vector3(0.008, -0.0084, 0.0295), steel)
+	_box(root, Vector3(0.019, 0.0055, 0.009), Vector3(0.028, -0.0044, 0.035), black)
+	var jack := MeshInstance3D.new()
+	var jc := CylinderMesh.new()
+	jc.top_radius = 0.0045
+	jc.bottom_radius = 0.0045
+	jc.height = 0.012
+	jack.mesh = jc
+	jack.material_override = black
+	jack.rotation = Vector3(PI / 2, 0, 0)
+	jack.position = Vector3(0.043, -0.0062, 0.033)
+	root.add_child(jack)
+	_box(root, Vector3(0.0052, 0.0085, 0.051), Vector3(0.046, -0.0058, -0.012), black)
+	for i in 20:
+		_box(root, Vector3(0.0007, 0.0012, 0.0007), Vector3(0.0446, -0.0105, -0.036 + i * 0.00254), gold)
+		_box(root, Vector3(0.0007, 0.0012, 0.0007), Vector3(0.0472, -0.0105, -0.036 + i * 0.00254), gold)
+	for x in [-0.046, 0.046]:                                                               # mounting holes
+		for z in [-0.0355, 0.0355]:
+			_box(root, Vector3(0.005, 0.0004, 0.005), Vector3(x, -0.0018, z), gold)
+	var l := Label3D.new()                                                                  # silkscreen
+	l.text = "JETSON ORIN NANO"
+	l.font_size = 32
+	l.pixel_size = 0.00012
+	l.modulate = Color(0.9, 0.9, 0.86, 0.9)
+	l.outline_size = 0
+	l.rotation = Vector3(PI / 2, 0, 0)
+	l.position = Vector3(-0.022, -0.0017, 0.02)
+	root.add_child(l)
+	return root
 
 
 func _set_split(model: Node3D, mat: ShaderMaterial, b: AABB) -> void:
@@ -975,6 +1097,7 @@ func _enter(i: int, instant: bool) -> void:
 	step_t = 0.0
 	blend_len = BLEND
 	gal_step_locked = -1
+	tour_locked = -1
 	gal_static = false
 	sim_noted = {}
 	sim_frame = -1
@@ -1027,6 +1150,9 @@ func _enter(i: int, instant: bool) -> void:
 			drone.position = Vector3(7.5, 1.7, 3.0)
 			drone.rotation = Vector3.ZERO
 			_show_board(id, 0.35)
+		"boards":
+			drone.position = Vector3(7.5, 1.7, 3.0)
+			drone.rotation = Vector3.ZERO
 		"mission":
 			_start_replay("P1", 0.0, 4.0)
 			_show_board("pizero", 0.0)
@@ -1183,6 +1309,8 @@ func _update(delta: float) -> void:
 			target = _look(Vector3(15.0 + 3.0 * k, 11.0 - 3.0 * k, -1.0 + 3.0 * k), Vector3(15.0, 0.0, 11.0))
 		"esp32cam", "esp32s3", "pizero", "jetson":
 			target = _board_slide(delta)
+		"boards":
+			target = _boards_tour()
 		"gallery":
 			target = _update_gallery(delta)
 		"sim":
@@ -1279,18 +1407,7 @@ func _animate_data() -> void:
 		p.y += sin(PI * k) * 4.0
 		mi.position = p
 		mi.rotation = Vector3(sin(PI * k) * 0.6, float(c["spin"]) * (1.0 - k), 0)
-	var ds: Dictionary = data["dataset"]
-	if st > 3.0 and locks.size() == 0:
-		var tobj: Array = ds["train_objects"]
-		var aft: Array = ds["train_objects_after"]
-		_lock("Imbalance, training set", "Plastic %.1f× Wood" % (float(tobj[5]) / float(tobj[6])), Vector2(0.7, 0.17), false,
-			"balanced: repeat-factor oversampling · now %.1f×" % (float(aft[5]) / float(aft[6])))
-	if st > 6.0 and locks.size() == 1:
-		_lock("Train · valid · test", "%s · %s · %s" % [_thousands(int(ds["train"])), _thousands(int(ds["valid"])), _thousands(int(ds["test"]))],
-			Vector2(0.7, 0.3), false, "train balanced to %s pictures · valid and test never touched" % _thousands(int(ds["train_pictures_after"])))
-	if st > 9.0 and locks.size() == 2:
-		_lock("Test images with no copy in training", "%d of %s" % [int(ds["test_clean"]), _thousands(int(ds["test"]))], Vector2(0.7, 0.43), false,
-			"rotated · flipped · noisy copies searched over 8 orientations")
+	# the figures are in the slide's speaker points (SLIDES)
 
 
 func _animate_teacher() -> void:
@@ -1381,6 +1498,48 @@ func _board_slide(delta: float) -> Transform3D:
 	return _mix(_chase(4.2, 7.2, -0.6, delta), _drone_eye(), (st - t_fly - 2.0) / 2.5)
 
 
+const TOUR := ["esp32cam", "esp32s3", "pizero", "jetson"]
+
+
+func _boards_tour() -> Transform3D:
+	# one slide, 4 clicks: each click slots the next board into the pod while the camera circles the pod
+	var id: String = TOUR[step]
+	var c: Dictionary = data["cards"][id]
+	drone.position = Vector3(7.5, 1.7 + 0.04 * sin(st * 2.0), 3.0)
+	drone.rotation.y = 0.0
+	cam_focus = drone.global_position
+	if tour_locked != step:
+		tour_locked = step
+		for k in boards:
+			boards[k].visible = false
+		jetson_card.visible = false
+		_show_board(id, st + 0.25)
+		for L in locks:
+			L["die"] = st
+		var y := 0.17
+		_lock("%d / 4 · %s · %s" % [step + 1, c["category"], c["price"]], c["name"], Vector2(0.05, y), true)
+		locks[-1]["born"] = st + 0.3
+		y += 0.105
+		if c.has("locks"):            # the Jetson: the final model's own scores and estimated speed
+			for i in 2:
+				_lock(c["locks"][i][0], c["locks"][i][1], Vector2(0.05, y), true, c["how"] if i == 0 else "speed estimated from published benchmarks")
+				locks[-1]["born"] = st + 0.7 + i * 0.4
+				y += 0.105
+		else:
+			_lock("What it runs", c["how"], Vector2(0.05, y), true)
+			locks[-1]["born"] = st + 0.7
+			y += 0.105
+			var fps := 1000.0 / float(c["ms"])
+			_lock("Names the material · speed", "%.1f %%  ·  %s FPS" % [c["names"], _fmt_fps(fps)], Vector2(0.05, y), true,
+				str(c.get("note", "finds %.1f %% of the pieces · speed estimated" % c["finds"])))
+			locks[-1]["born"] = st + 1.1
+	var p := pod.global_position + Vector3(0, -0.035, 0)
+	var dolly := lerpf(1.3, 0.15 if step < 3 else 0.3, smoothstep(0.0, 1.0, clampf((st - 0.3) / 3.0, 0.0, 1.0)))
+	var ang := -0.85 + step * 0.55 + st * 0.02
+	var eye := p + Vector3(sin(ang) * 0.93, -0.42, cos(ang) * 0.93).normalized() * dolly
+	return _look(eye, p)
+
+
 func _level(cat: String, fps: float) -> int:
 	var t: Array = data["barème"][cat]["fps"]
 	if fps >= float(t[0]):
@@ -1396,7 +1555,7 @@ func _fmt_fps(f: float) -> String:
 	return "%.0f" % f if f >= 10.0 else "%.1f" % f
 
 
-func _update_board_anim(_delta: float) -> void:
+func _update_board_anim(delta: float) -> void:
 	if board_now == "":
 		return
 	var n: Node3D = jetson_card if board_now == "jetson" else boards.get(board_now)
@@ -1405,9 +1564,11 @@ func _update_board_anim(_delta: float) -> void:
 	var d: float = n.get_meta("delay", 0.0)
 	var k := clampf((st - d) / 0.9, 0.0, 1.0)
 	var e := 1.0 + 2.70158 * pow(k - 1.0, 3) + 1.70158 * pow(k - 1.0, 2)     # ease out back: the "snap"
-	var rest := Vector3(0, -0.004 - float(n.get_meta("h", 0.01)) * 0.5, 0) if board_now != "jetson" else Vector3(0, -0.06, 0)
+	var rest := Vector3(0, -0.004 - float(n.get_meta("h", 0.01)) * 0.5, 0) if board_now != "jetson" else Vector3(0, -0.004, 0)
 	n.position = rest + Vector3(0.35, -0.12, 0.25) * (1.0 - e)
 	n.rotation = Vector3(PI if board_now != "jetson" else 0.0, (1.0 - e) * 1.2, 0.0)
+	if n.has_meta("fan"):
+		(n.get_meta("fan") as Node3D).rotate_y(delta * 40.0)
 
 
 # ======================================================================================== outlines on the sand
@@ -1621,6 +1782,15 @@ func _draw_hud() -> void:
 			has_left = true
 		else:
 			has_right = true
+	var pts_side := 0.0                     # stronger shade on the side where the speaker points sit
+	if s.has("points") and s.get("cols", 1) == 1:
+		pts_side = -1.0 if float(s["box"][0]) < 0.5 else 1.0
+	if pts_side < 0.0:
+		_shade(Rect2(0, 0, sz.x * 0.6, sz.y), 0.72, 0.0, true)
+	elif pts_side > 0.0:
+		_shade(Rect2(sz.x * 0.36, 0, sz.x * 0.64, sz.y), 0.0, 0.72, true)
+	if float(s.get("dim", 0.0)) > 0.0:       # bright scenes: darken the whole picture a little so the text reads
+		hud.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.02, 0.025, 0.03, float(s["dim"])))
 	if id in ["bench_acc", "bench_cost", "ablation", "embedded"]:
 		hud.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.02, 0.025, 0.03, 0.62))
 	elif id == "price":
@@ -1641,7 +1811,7 @@ func _draw_hud() -> void:
 	var base := sz.y - bar - 66 * u
 	var k := _ease((st - 0.5) / 0.9)
 	var rise := (1.0 - k) * 14 * u
-	var chap := "%02d   %s" % [slide + 1, str(s["chapter"]).to_upper()]
+	var chap := str(s["chapter"]).to_upper() if s.get("appendix", false) else "%02d   %s" % [slide + 1, str(s["chapter"]).to_upper()]
 	if s["title"] != "":
 		_text(serif, Vector2(x0 - 6 * u, base - 62 * u + rise), s["title"], 132 * u, Color(PAPER, k))
 		_text(serif_it, Vector2(x0, base + 6 * u + rise), s["line"], 34 * u, Color(PAPER, _ease((st - 1.1) / 0.9)))
@@ -1671,7 +1841,74 @@ func _draw_hud() -> void:
 		_draw_test_panel(sz, u)
 	if id == "sunset":
 		_draw_credits(sz, u, bar)
-	_text(caps, Vector2(sz.x - 220 * u, sz.y - bar - 30 * u), "%02d / %02d" % [slide + 1, SLIDES.size()], 11 * u, Color(MUTED, 0.5), 140 * u, HORIZONTAL_ALIGNMENT_RIGHT)
+	_draw_points(sz, u)
+	var n_main := 0
+	for e in SLIDES:
+		if not e.get("appendix", false):
+			n_main += 1
+	var count := "%02d / %02d" % [slide + 1, n_main] if slide < n_main else "BACKUP  %d / %d" % [slide - n_main + 1, SLIDES.size() - n_main]
+	_text(caps, Vector2(sz.x - 260 * u, sz.y - bar - 30 * u), count, 11 * u, Color(MUTED, 0.5), 180 * u, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _wrap_runs(runs: Array, width: float, fs: int) -> Array:
+	# runs: [[font, text, color]] -> lines: [[font, word, color, x]]: word wrap with mixed fonts on one line
+	var lines := []
+	var line := []
+	var x := 0.0
+	var space := sans.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	for r in runs:
+		var f: Font = r[0]
+		for w in str(r[1]).split(" ", false):
+			var ww := f.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var px := 0.0 if line.is_empty() else x + space
+			if not line.is_empty() and px + ww > width:
+				lines.append(line)
+				line = []
+				px = 0.0
+			line.append([f, w, r[2], px])
+			x = px + ww
+	if not line.is_empty():
+		lines.append(line)
+	return lines
+
+
+func _draw_points(sz: Vector2, u: float) -> void:
+	# what the speaker says: a bold lead and one or two sentences per point, fading in one after the other
+	var s: Dictionary = SLIDES[slide]
+	if not s.has("points"):
+		return
+	var pts: Array = s["points"]
+	var box: Array = s["box"]
+	var cols: int = s.get("cols", 1)
+	var fs := int(float(s.get("fs", 23.0)) * u)
+	var lh := fs * 1.42
+	var col_gap := 56 * u
+	var col_w := (float(box[2]) * sz.x - (cols - 1) * col_gap) / cols
+	var y := float(box[1]) * sz.y
+	var r0 := 0
+	while r0 < pts.size():
+		var row_h := 0.0
+		for c in cols:
+			var i := r0 + c
+			if i >= pts.size():
+				break
+			var age := st - (0.9 + i * 0.35)
+			if age < 0.0:
+				continue
+			var a := _ease(age / 0.7)
+			var rise := (1.0 - a) * 10 * u
+			var x := float(box[0]) * sz.x + c * (col_w + col_gap)
+			hud.draw_line(Vector2(x, y), Vector2(x + 28 * u * _ease(age / 0.45), y), Color(PAPER, 0.6 * a), maxf(1.0, u))
+			var lines := _wrap_runs([[sans_med, pts[i][0], Color(PAPER, a)], [sans, pts[i][1], Color(PAPER, 0.88 * a)]], col_w, fs)
+			var by := y + fs * 1.3 + rise
+			for ln in lines:
+				for wd in ln:
+					_text(wd[0], Vector2(x + wd[3], by), wd[1], fs, wd[2], -1.0, HORIZONTAL_ALIGNMENT_LEFT, 0.45)
+				by += lh
+			row_h = maxf(row_h, fs * 1.3 + (lines.size() - 1) * lh + fs * 1.25)
+		y += row_h
+		r0 += cols
+	points_bottom = y / sz.y
 
 
 func _draw_lock(L: Dictionary, sz: Vector2, u: float) -> void:
@@ -1792,32 +2029,38 @@ func _draw_mission_panel(sz: Vector2, u: float, bar: float) -> void:
 
 
 func _draw_test_panel(sz: Vector2, u: float) -> void:
+	# the three headline figures, big, on the left; the speaker points explain them on the right
 	var t: Dictionary = data["test"]
-	if st > 1.5 and locks.size() == 0:
-		_lock("Scored like the jury", "against the outlines people drew", Vector2(0.05, 0.15), true,
-			"official COCO answer key · these pictures never used to train or to choose")
-	if st > 3.0 and locks.size() == 1:
-		_lock("Mask mAP50-95 · %s · 4 seeds" % t["model"], "%s %%" % t["mask_map50_95"], Vector2(0.05, 0.27), true, "mask mAP50  %s %%" % t["mask_map50"])
-	if st > 4.5 and locks.size() == 2:
-		_lock("mIoU, 7 classes", "%s %%" % t["miou"], Vector2(0.05, 0.39), true)
-	if st > 6.0 and locks.size() == 3:
-		_lock("Generalisation · %d images with no copy in training" % int(t["clean_n"]), "%s %%" % t["test_clean"], Vector2(0.05, 0.48), true,
-			"same score on pictures it could not have memorised")
-	if st > 7.5 and locks.size() == 4:
-		_lock("Submission", "COCO JSON · %s masks" % _thousands(int(t["predictions"])), Vector2(0.05, 0.595), true, "model chosen on validation only")
+	if st > 1.0 and locks.size() == 0:
+		_lock("Mask mAP50-95 · jury score", "%s %%" % t["mask_map50_95"], Vector2(0.05, 0.17), true, "average of 4 training runs")
+	if st > 1.6 and locks.size() == 1:
+		_lock("Mask mAP50 · loose overlap", "%s %%" % t["mask_map50"], Vector2(0.05, 0.31), true)
+	if st > 2.2 and locks.size() == 2:
+		_lock("mIoU · 7 materials", "%s %%" % t["miou"], Vector2(0.05, 0.43), true)
+	if st > 2.8 and locks.size() == 3:
+		_lock("Photos with no copy in training", "%s %%" % t["test_clean"], Vector2(0.05, 0.55), true, "%d of the 1,440 test photos" % int(t["clean_n"]))
 
 
 func _draw_credits(sz: Vector2, u: float, bar: float) -> void:
-	var a := _ease((st - 3.0) / 1.4)
-	var x := sz.x - 640 * u
-	var y := bar + 70 * u
-	_text(caps, Vector2(x, y), "CREDITS", 12 * u, Color(MUTED, a * MUTED.a))
-	hud.draw_line(Vector2(x, y + 14 * u), Vector2(x + 32 * u * a, y + 14 * u), Color(PAPER, 0.55 * a), maxf(1.0, u))
-	y += 46 * u
+	# under the summary points (SLIDES): the technologies we used, then the credits in small type
+	var x := sz.x * float(SLIDES[slide]["box"][0])
+	var w := sz.x * float(SLIDES[slide]["box"][2])
+	var y := sz.y * 0.555
+	var a := _ease((st - 2.4) / 0.9)
+	_text(caps, Vector2(x, y), "BUILT WITH", 12 * u, Color(MUTED, a * MUTED.a))
+	hud.draw_line(Vector2(x, y + 12 * u), Vector2(x + 28 * u * a, y + 12 * u), Color(PAPER, 0.55 * a), maxf(1.0, u))
+	y += 40 * u
+	for line in TECH:
+		_text(sans_med, Vector2(x, y), line, 17 * u, Color(PAPER, 0.92 * a), w, HORIZONTAL_ALIGNMENT_LEFT, 0.45)
+		y += 27 * u
+	var c := _ease((st - 3.4) / 1.2)
+	y += 22 * u
+	_text(caps, Vector2(x, y), "CREDITS", 10 * u, Color(MUTED, c * MUTED.a))
+	y += 20 * u
 	for line in data["credits"]:
-		_text(sans, Vector2(x, y), line, 15 * u, Color(PAPER, 0.82 * a), 620 * u)
-		y += 25 * u
-	_text(caps, Vector2(x, y + 10 * u), "TYPE   INSTRUMENT SERIF · INSTRUMENT SANS (OFL)", 11 * u, Color(MUTED, a * MUTED.a))
+		_text(sans, Vector2(x, y), line, 11 * u, Color(PAPER, 0.7 * c), w, HORIZONTAL_ALIGNMENT_LEFT, 0.4)
+		y += 16 * u
+	_text(sans, Vector2(x, y), "Type: Instrument Serif · Instrument Sans (OFL)", 11 * u, Color(PAPER, 0.7 * c), w, HORIZONTAL_ALIGNMENT_LEFT, 0.4)
 
 
 # ======================================================================================== new slides: gallery, simulator
@@ -1937,24 +2180,25 @@ func _sim_world(uv: Vector2) -> Vector3:
 	return SIM_POS + Vector3((uv.x - 0.5) * SIM_SIZE.x, (0.5 - uv.y) * SIM_SIZE.y, 0.03)
 
 
+const SIM_BIG := 9.5                # seconds: the sim slide switches to the full-screen AI view
 const SIM_NOTES := [
-	[Vector2(0.14, 0.16), "1 · Debug panel", "Which brain flies", "card, model, how long each answer takes (here the laptop emulates the card)"],
-	[Vector2(0.14, 0.45), "2 · Survey score", "Scored live", "recall, precision and right material, against the beach's truth"],
-	[Vector2(0.14, 0.6), "3 · Render", "55–60 FPS", "the simulator itself, on the laptop's Intel UHD graphics"],
-	[Vector2(0.86, 0.24), "4 · AI camera", "The model's picture", "4 m wide from 5 m up, with the outlines it returned"],
+	[Vector2(0.14, 0.16), "1 · Control panel", "Pick the AI", "one key per board and model; it shows how long each answer takes"],
+	[Vector2(0.14, 0.45), "2 · Live score", "Scored as it flies", "litter found, false alarms and right material, checked against the truth"],
+	[Vector2(0.14, 0.6), "3 · Speed", "55–60 FPS", "the simulator runs smoothly on a laptop's built-in graphics"],
+	[Vector2(0.86, 0.24), "4 · AI camera", "What the drone sees", "a 4 m wide photo from 5 m up, with the model's outlines"],
 	[Vector2(0.11, 0.85), "5 · Map", "Every piece tracked", "found · missed · wrong material · false alarm"]]
 
 
 func _update_sim(delta: float) -> Transform3D:
-	var big := st >= 12.5
-	var idx := (int(st * 2.0) % 24) if not big else mini(24 + int((st - 12.5) * 2.0), sim_frames.size() - 1)
+	var big := st >= SIM_BIG
+	var idx := (int(st * 2.0) % 24) if not big else mini(24 + int((st - SIM_BIG) * 2.0), sim_frames.size() - 1)
 	if idx != sim_frame and idx < sim_frames.size():
 		sim_frame = idx
 		sim_tex.update(sim_frames[idx])
 	drone.position = SIM_POS + Vector3(5.8, -2.3 + 0.08 * sin(st * 1.7), 2.2)
 	drone.rotation = Vector3(0, 0.6 + 0.15 * sin(st * 0.4), 0)
 	for i in SIM_NOTES.size():
-		if not sim_noted.has(i) and st > 4.0 + i * 1.3 and not big:
+		if not sim_noted.has(i) and st > 2.2 + i * 1.0 and not big:
 			sim_noted[i] = st
 			var n: Array = SIM_NOTES[i]
 			_lock(n[1], n[2], Vector2(0.705, 0.16 + i * 0.112), false, n[3])
@@ -1962,10 +2206,10 @@ func _update_sim(delta: float) -> Transform3D:
 		sim_noted[99] = st
 		for L in locks:
 			L["die"] = st
-		_lock("6 · Tab: the AI view, full size", "What the model sees", Vector2(0.705, 0.16), false,
-			"outlines and material labels, drawn from the model's answers")
-		_lock("7 · Card 7: the final model", "Its own fair beach", Vector2(0.705, 0.33), false,
-			"built only from jury test pictures it never saw (live_cards.ps1 -Beach jury)")
+		_lock("6 · Tab key: the AI view, full screen", "What the model sees", Vector2(0.705, 0.16), false,
+			"each outline and material label comes from the model's answer")
+		_lock("7 · Key 7: the final model", "A fair test beach", Vector2(0.705, 0.33), false,
+			"built only from jury test photos the model never saw")
 	var k := _ease(clampf(st / 3.8, 0.0, 1.0))
 	var eye := SIM_POS + Vector3(7.0, 1.0, 24.0).lerp(Vector3(3.7, -0.75, 11.5), k)
 	var at := SIM_POS + Vector3(1.0, -0.3, 0.0).lerp(Vector3(3.7, -0.75, 0.0), k)
@@ -2173,7 +2417,7 @@ func _draw_bench_cost(sz: Vector2, u: float, bar: float) -> void:
 		_text(serif, Vector2(cx[6] - 100 * u, ry + 2 * u), "—" if en == "-" else en.replace(" + close-ups", "+"), 21 * u, Color(PAPER, a), 160 * u, HORIZONTAL_ALIGNMENT_RIGHT)
 	var fy := y + 14 * u + (rows.size() + 1) * rh + 4 * u
 	_text(sans, Vector2(x0, fy), "Level = the challenge's FPS grid per category (level 1 is best): MCU ≥ 5 · 2 · 0.5 FPS, SBC ≥ 10 · 5 · 2, GPU ≥ 30 · 15 · 5.", 14 * u, Color(PAPER, 0.7 * _ease((st - 2.0) / 0.8)), right_edge - x0)
-	_text(sans, Vector2(x0, fy + 22 * u), "ESP32 DevKit V1: timed on the real board (same programs as the ESP32-CAM rows). Memory: Espressif's QEMU emulator. Other times and energy: estimated from published calibrations, ±50 % above $20.", 14 * u, Color(PAPER, 0.7 * _ease((st - 2.0) / 0.8)), right_edge - x0)
+	_text(sans, Vector2(x0, fy + 22 * u), "MEASURED: the ESP32 DevKit V1 times (on the real board) and memory (in Espressif's chip emulator).   ESTIMATED: every other time and all energy, from published calibrations (±50 % above $20).", 14 * u, Color(PAPER, 0.7 * _ease((st - 2.0) / 0.8)), right_edge - x0)
 
 
 func _draw_price(sz: Vector2, u: float, bar: float) -> void:
@@ -2274,12 +2518,7 @@ func _draw_price(sz: Vector2, u: float, bar: float) -> void:
 
 
 func _price_locks() -> void:
-	if st > 3.6 and locks.size() == 0:
-		_lock("Best under $20", "Pi Zero 2 W · 75.2 %", Vector2(0.66, 0.17), false, "$15 · YOLO26 nano with outlines, on the drone")
-	if st > 5.0 and locks.size() == 1:
-		_lock("Cheapest that names the material", "ESP32-CAM · 55.3 %", Vector2(0.66, 0.3), false, "about $8 · two-step on the chip")
-	if st > 6.4 and locks.size() == 2:
-		_lock("Beyond the budget", "+3.1 points for +$235", Vector2(0.66, 0.43), false, "Jetson Orin Nano Super · accuracy measured, speed estimated")
+	pass                    # the figures are in the slide's speaker points (SLIDES)
 
 
 # ======================================================================================== challenge slides: ablation (P3), embedded (P5)
@@ -2290,11 +2529,11 @@ func _draw_ablation(sz: Vector2, u: float, bar: float) -> void:
 	var y := bar + 62 * u
 	var cx := [x0, x0 + 560 * u, x0 + 650 * u, x0 + 1010 * u, x0 + 1150 * u, x0 + 1320 * u, x0 + 1440 * u]
 	var bw := 220 * u
-	_bench_header(cx[0], y, "YOLO26 SMALL-SEG · SAME DATA, SAME 9 EPOCHS", u)
-	_bench_header(cx[1], y, "SEEDS", u)
+	_bench_header(cx[0], y, "WHAT WE TRAINED  ·  SAME DATA, 9 EPOCHS EACH", u)
+	_bench_header(cx[1], y, "RUNS", u)
 	_bench_header(cx[2], y, "MASK mAP50-95  %  (JURY SCORE)", u)
 	_bench_header(cx[3], y, "mAP50", u)
-	_bench_header(cx[4], y, "NO-COPY TEST", u)
+	_bench_header(cx[4], y, "NO-COPY PHOTOS", u)
 	_bench_header(cx[5], y, "mIoU", u)
 	_bench_header(cx[6], y, "F1", u)
 	var right_edge: float = cx[6] + 70 * u
@@ -2326,16 +2565,9 @@ func _draw_ablation(sz: Vector2, u: float, bar: float) -> void:
 	var ss := []
 	for s in seeds:
 		ss.append("%.1f" % float(s))
-	_text(caps, Vector2(x0, fy), "SEEDS 0 · 1 · 2 · 3", 11 * u, Color(MUTED, MUTED.a * fa))
+	_text(caps, Vector2(x0, fy), "BASELINE, 4 RUNS", 11 * u, Color(MUTED, MUTED.a * fa))
 	_text(serif, Vector2(x0 + 190 * u, fy + 4 * u), "  ·  ".join(ss) + "   →   " + str(ch["mask_map50_95"]) + " %", 24 * u, Color(PAPER, fa))
-	var na := _ease((st - 4.5) / 0.8)
-	var notes := [
-		"SAM 2 makes the student find and name the litter as well (mAP50 91.6 vs 92.0), but its masks follow SAM's contour, not the annotators' polygons.",
-		"The jury's mAP50-95 averages IoU up to 0.95 against human outlines, so it loses 9 points there. Final model: the baseline recipe, chosen on validation.",
-		"Second family, identical conditions: YOLO26 small beats YOLO11 small by 1.4 points (multi-architecture comparison).",
-		"Nadir rotation helps in theory (a drone has no \"up\") but slowed this short training."]
-	for i in notes.size():
-		_text(sans, Vector2(x0, fy + (44 + i * 24 + (10 if i >= 2 else 0)) * u), notes[i], 15 * u, Color(PAPER, 0.8 * na), right_edge - x0)
+	# the explanation is in the slide's speaker points (SLIDES)
 
 
 func _draw_embedded(sz: Vector2, u: float, bar: float) -> void:
@@ -2344,8 +2576,8 @@ func _draw_embedded(sz: Vector2, u: float, bar: float) -> void:
 	var x0 := 84 * u
 	var y := bar + 62 * u
 	var cx := [x0, x0 + 330 * u, x0 + 1130 * u]
-	_bench_header(cx[0], y, "PDF  P5  CRITERION", u)
-	_bench_header(cx[1], y, "FINAL MODEL · YOLO26 SMALL-SEG · 640 × 640", u)
+	_bench_header(cx[0], y, "CHALLENGE CRITERION (P5)", u)
+	_bench_header(cx[1], y, "FINAL MODEL  ·  YOLO26 SMALL-SEG  ·  640 × 640 PIXELS", u)
 	_bench_header(cx[2], y, "NOTE", u)
 	var right_edge := sz.x - 84 * u
 	hud.draw_line(Vector2(x0, y + 14 * u), Vector2(right_edge, y + 14 * u), Color(PAPER, 0.3 * _ease((st - 0.3) / 0.6)), maxf(1.0, u))
@@ -2359,10 +2591,7 @@ func _draw_embedded(sz: Vector2, u: float, bar: float) -> void:
 		_text(sans_med, Vector2(cx[0], ry), r[0], 16 * u, Color(PAPER, a))
 		_text(serif, Vector2(cx[1], ry + 2 * u), r[1], 21 * u, Color(PAPER, a), cx[2] - cx[1] - 20 * u)
 		_text(sans, Vector2(cx[2], ry), r[2], 15 * u, Color(PAPER, 0.75 * a), right_edge - cx[2])
-	var fy := y + 14 * u + (rows.size() + 1) * rh + 6 * u
-	var fa := _ease((st - 3.0) / 0.8)
-	_text(sans, Vector2(x0, fy), "On-stage measurement, 9–12 h: python board_bench.py --format engine prints FPS, latency p50 / p95, RAM, power, J per picture, FPS/W, temperature and throttling at 640 × 640. Jetson speeds above: estimated from published TensorRT benchmarks.", 14 * u, Color(PAPER, 0.75 * fa), right_edge - x0)
-	_text(sans, Vector2(x0, fy + 22 * u), "Measured on real hardware already: our ESP32 DevKit V1 runs its detector in 447 ms (level 2, microcontroller grid) and gave the same answers as the PC on 25 of 25 test pictures.", 14 * u, Color(PAPER, 0.75 * fa), right_edge - x0)
+	# the explanation is in the slide's speaker points (SLIDES)
 
 
 # ======================================================================================== auto test

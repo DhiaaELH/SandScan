@@ -1,0 +1,504 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1113">
+<title>SandScan - final model on this phone</title>
+<style>
+  :root {
+    --bg: #0f1113; --surface: #191919; --surface-2: #222324; --ring: rgba(255,255,255,0.10);
+    --text: #ededed; --muted: #a0a0a0; --faint: #707070;
+    --accent: #4c8dff; --accent-track: #1f2f4d;
+    --good: #0aac23; --warn: #fbb315; --bad: #dc3c3d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button { font: inherit; color: inherit; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 10px 12px 28px; }
+  header { display: flex; align-items: center; gap: 10px; padding: 4px 2px 10px; }
+  .brand { font-weight: 650; font-size: 17px; }
+  .brand span { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); }
+  .spacer { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 999px;
+    background: var(--surface); box-shadow: inset 0 0 0 1px var(--ring); font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+  .dot.on { background: var(--good); } .dot.busy { background: var(--warn); } .dot.err { background: var(--bad); }
+  .dot.find { background: var(--accent); }
+
+  .frame { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 12px; overflow: hidden;
+    background: #000; box-shadow: 0 0 0 1px var(--ring); touch-action: pan-y; }
+  .frame img, .frame canvas, .frame svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .frame svg, .frame canvas { pointer-events: none; }
+  .marks { position: absolute; inset: 0; pointer-events: none; }
+  .chip { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; padding: 2px 7px 2px 5px;
+    border-radius: 6px; font-size: 11.5px; font-weight: 600; background: rgba(12,12,12,.82); color: #fff;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.12); display: flex; align-items: center; gap: 5px; }
+  .chip i { font-style: normal; width: 15px; height: 15px; border-radius: 4px; display: grid; place-items: center;
+    font-size: 10.5px; color: #fff; }
+  .chip i.right { background: var(--good); } .chip i.wrong_material { background: var(--warn); color: #0b0b0b; }
+  .chip i.false_alarm { background: var(--bad); } .chip i.missed { box-shadow: inset 0 0 0 1.5px #fff; }
+  .chip small { font-weight: 400; color: #d0d0d0; }
+  .badge { position: absolute; left: 10px; top: 10px; padding: 5px 10px; border-radius: 8px;
+    background: rgba(12,12,12,.82); font-size: 11.5px; font-weight: 700; letter-spacing: .7px;
+    display: flex; align-items: center; gap: 7px; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+  .caption { position: absolute; left: 10px; right: 10px; bottom: 8px; font-size: 11.5px; color: #eee;
+    text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scan { position: absolute; left: 0; right: 0; height: 2px; top: 0; display: none;
+    background: linear-gradient(90deg, transparent, rgba(76,141,255,.95), transparent);
+    box-shadow: 0 0 12px rgba(76,141,255,.8); animation: scan 1.1s linear infinite; }
+  .scanning .scan { display: block; }
+  @keyframes scan { from { top: 0; } to { top: 100%; } }
+  .loading { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.72);
+    text-align: center; padding: 20px; }
+  .loading b { display: block; font-size: 16px; margin-bottom: 8px; }
+  .bar { width: 220px; height: 6px; border-radius: 3px; background: var(--accent-track); margin: 10px auto 0; overflow: hidden; }
+  .bar div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+
+  .controls { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; margin-top: 10px; align-items: center; }
+  .btn { background: var(--surface); border: 0; box-shadow: inset 0 0 0 1px var(--ring); border-radius: 10px;
+    padding: 12px 10px; cursor: pointer; font-weight: 600; min-height: 46px; }
+  .btn:active { background: var(--surface-2); }
+  .btn.on { box-shadow: inset 0 0 0 2px var(--accent); }
+  .count { text-align: center; color: var(--muted); font-size: 13px; min-width: 92px; }
+  .count b { color: var(--text); font-size: 16px; display: block; }
+  .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 2px 0; color: var(--muted); font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; border: 2.5px solid; }
+  .sw.dash { border: 1.5px dashed #fff; }
+
+  section { background: var(--surface); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--ring);
+    padding: 13px 14px; margin-top: 12px; }
+  h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); display: flex;
+    justify-content: space-between; align-items: baseline; gap: 8px; }
+  h2 small { font-weight: 400; color: var(--faint); font-size: 12px; text-align: right; }
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .tile .label { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .tile .value { font-size: 24px; font-weight: 600; letter-spacing: -.3px; line-height: 1.15; margin-top: 2px; }
+  .tile .value small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 2px; letter-spacing: 0; }
+  .tile .sub { color: var(--faint); font-size: 11.5px; margin-top: 2px; }
+  .meter { height: 6px; border-radius: 3px; background: var(--accent-track); margin-top: 6px; overflow: hidden; }
+  .meter div { height: 100%; border-radius: 3px; background: var(--accent); }
+  .note { color: var(--faint); font-size: 12px; margin: 10px 0 0; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13.5px; }
+  .facts dt { color: var(--muted); } .facts dd { margin: 0; }
+  .msg { margin-top: 10px; font-size: 13px; color: #ff8a8a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">SandScan <span>Final model, running on this phone</span></div>
+    <div class="spacer"></div>
+    <div class="pill"><span class="dot busy" id="dot"></span><span id="conn">Loading</span></div>
+  </header>
+
+  <div class="frame" id="frame">
+    <img id="img" alt="Beach test picture" crossorigin="anonymous">
+    <canvas id="cv" width="640" height="640"></canvas>
+    <svg id="svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+    <div class="marks" id="marks"></div>
+    <div class="scan"></div>
+    <div class="badge" id="badge"><span class="dot busy"></span>LOADING</div>
+    <div class="caption" id="caption"></div>
+    <div class="loading" id="loading"><div><b id="loadTitle">Loading the AI model</b>
+      <span id="loadText">The model file (42 MB) comes from the laptop once.</span>
+      <div class="bar"><div id="loadBar"></div></div></div></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="prev">&#9664; Prev</button>
+    <div class="count">Picture<b id="num">-</b></div>
+    <button class="btn" id="next">Next &#9654;</button>
+  </div>
+  <div class="row2">
+    <button class="btn" id="play">&#9654; Auto-play</button>
+    <button class="btn" id="truth">Missed litter: shown</button>
+  </div>
+  <div class="legend">
+    <span><span class="sw" style="border-color:var(--good)"></span>&#10003; right material</span>
+    <span><span class="sw" style="border-color:var(--warn)"></span>! wrong material</span>
+    <span><span class="sw" style="border-color:var(--bad)"></span>&#10005; false alarm</span>
+    <span><span class="sw dash"></span>missed</span>
+  </div>
+  <div class="msg" id="msg" hidden></div>
+
+  <section>
+    <h2>Speed on this phone <small id="speedN">measured live</small></h2>
+    <div class="tiles">
+      <div class="tile"><div class="label">AI per picture</div><div class="value" id="sInf">-</div><div class="sub">the model itself</div></div>
+      <div class="tile"><div class="label">Pictures / second</div><div class="value" id="sFps">-</div><div class="sub">incl. outlines</div></div>
+      <div class="tile"><div class="label">Total per picture</div><div class="value" id="sTot">-</div><div class="sub">prepare + AI + outlines</div></div>
+    </div>
+    <p class="note" id="device"></p>
+  </section>
+
+  <section>
+    <h2>Accuracy on the jury's test set <small id="accN"></small></h2>
+    <div class="tiles">
+      <div class="tile"><div class="label">Outlines (mask mAP50-95)</div><div class="value" id="aMap">-</div>
+        <div class="meter"><div id="aMapM" style="width:0"></div></div></div>
+      <div class="tile"><div class="label">Outlines (mask mAP50)</div><div class="value" id="aMap50">-</div>
+        <div class="meter"><div id="aMap50M" style="width:0"></div></div></div>
+      <div class="tile"><div class="label">Pixels right (mIoU)</div><div class="value" id="aMiou">-</div>
+        <div class="meter"><div id="aMiouM" style="width:0"></div></div></div>
+    </div>
+    <p class="note" id="accNote"></p>
+  </section>
+
+  <section>
+    <h2>This session <small id="sessN">no pictures yet</small></h2>
+    <div class="tiles">
+      <div class="tile"><div class="label">Litter found</div><div class="value" id="tFound">-</div><div class="sub" id="tFoundSub"></div></div>
+      <div class="tile"><div class="label">Right material</div><div class="value" id="tRight">-</div><div class="sub" id="tRightSub"></div></div>
+      <div class="tile"><div class="label">False alarms</div><div class="value" id="tFa">-</div><div class="sub">in the pictures shown</div></div>
+    </div>
+    <p class="note">Found = the outline's box covers at least half of a real piece (IoU &ge; 0.5).</p>
+  </section>
+
+  <section>
+    <h2>The model</h2>
+    <dl class="facts" id="facts"></dl>
+  </section>
+</div>
+
+<script src="/ort/ort.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const S = 640, P = 160, NC = 7, NM = 32, NA = 8400, IOU_NMS = 0.7, IOU_MATCH = 0.5;
+const qs = new URLSearchParams(location.search);
+let META, session, backend = "", pos = 0, token = 0, busy = false, playing = false, playTimer = null;
+let showTruth = true, last = null;
+const session_stats = {};          // picture index -> summary (each picture counted once)
+const times = [];                  // [pre, inf, post] per run (warm-up excluded)
+const fmt = (v, d = 0) => (v == null || isNaN(v)) ? "-" : Number(v).toFixed(d);
+
+function status(kind, text) { $("dot").className = "dot " + kind; $("conn").textContent = text; }
+function badge(kind, text) { $("badge").innerHTML = `<span class="dot ${kind}"></span>${text}`; }
+function fail(e) {
+  console.error(e);
+  status("err", "Problem");
+  $("msg").hidden = false;
+  $("msg").textContent = "Could not run the model: " + (e && e.message ? e.message : e) +
+    ". Check that the laptop window is still open and the phone is on the same WiFi, then reload.";
+}
+
+async function fetchModel() {
+  const r = await fetch("/model.onnx");
+  if (!r.ok) throw new Error("model download failed (" + r.status + ")");
+  const total = +r.headers.get("Content-Length") || 0, reader = r.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    if (total) { $("loadBar").style.width = (100 * got / total) + "%"; $("loadText").textContent = `Model file ${(got / 1e6).toFixed(0)} of ${(total / 1e6).toFixed(0)} MB`; }
+  }
+  const buf = new Uint8Array(got);
+  let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  return buf;
+}
+
+async function makeSession(bytes) {
+  ort.env.wasm.wasmPaths = "/ort/";
+  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 4) : 1;
+  const want = qs.get("backend");
+  const tryGpu = want !== "wasm" && "gpu" in navigator && self.isSecureContext;
+  if (tryGpu) {
+    try {
+      const s = await ort.InferenceSession.create(bytes, { executionProviders: ["webgpu"], graphOptimizationLevel: "all" });
+      backend = "Graphics chip (WebGPU)";
+      return s;
+    } catch (e) { console.warn("WebGPU failed, using the processor", e); }
+  }
+  const s = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+  backend = `Processor (WebAssembly, ${ort.env.wasm.numThreads} core${ort.env.wasm.numThreads > 1 ? "s" : ""})`;
+  return s;
+}
+
+// ------------------------------------------------------------------ the model: same steps as Ultralytics
+const work = document.createElement("canvas"); work.width = work.height = S;
+const wctx = work.getContext("2d", { willReadFrequently: true });
+
+function prepare(img) {
+  wctx.drawImage(img, 0, 0, S, S);                 // the test pictures are 640 x 640 already
+  const px = wctx.getImageData(0, 0, S, S).data, x = new Float32Array(3 * S * S), n = S * S;
+  for (let i = 0, j = 0; i < n; i++, j += 4) { x[i] = px[j] / 255; x[n + i] = px[j + 1] / 255; x[2 * n + i] = px[j + 2] / 255; }
+  return new ort.Tensor("float32", x, [1, 3, S, S]);
+}
+
+function boxIou(a, b) {
+  const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+  if (w <= 0 || h <= 0) return 0;
+  const i = w * h;
+  return i / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - i);
+}
+
+function decode(o0, protos, conf) {
+  // o0: 43 x 8400 (cx, cy, w, h, 7 class scores, 32 outline coefficients); protos: 32 x 160 x 160
+  const cand = [];
+  for (let a = 0; a < NA; a++) {
+    let best = 0, c = 0;
+    for (let k = 0; k < NC; k++) { const s = o0[(4 + k) * NA + a]; if (s > best) { best = s; c = k; } }
+    if (best < conf) continue;
+    const cx = o0[a], cy = o0[NA + a], w = o0[2 * NA + a], h = o0[3 * NA + a];
+    cand.push({ a, c, s: best, box: [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2] });
+  }
+  cand.sort((p, q) => q.s - p.s);
+  const dets = [];
+  for (const d of cand) {                          // overlapping duplicates of the same material: keep the best
+    if (dets.some(k => k.c === d.c && boxIou(k.box, d.box) > IOU_NMS)) continue;
+    dets.push(d);
+    if (dets.length >= 300) break;
+  }
+  for (const d of dets) d.mask = outline(o0, protos, d);
+  return dets;
+}
+
+function outline(o0, protos, d) {
+  // the piece's outline: 32 coefficients x prototypes on the 160 grid (inside the box), enlarged x4, > 0
+  const x0 = Math.max(0, Math.floor(d.box[0])), y0 = Math.max(0, Math.floor(d.box[1]));
+  const x1 = Math.min(S, Math.ceil(d.box[2])), y1 = Math.min(S, Math.ceil(d.box[3]));
+  const gx0 = Math.max(0, Math.floor(x0 / 4) - 1), gy0 = Math.max(0, Math.floor(y0 / 4) - 1);
+  const gx1 = Math.min(P - 1, Math.ceil(x1 / 4) + 1), gy1 = Math.min(P - 1, Math.ceil(y1 / 4) + 1);
+  const gw = gx1 - gx0 + 1, gh = gy1 - gy0 + 1, coef = new Float32Array(NM), lg = new Float32Array(gw * gh);
+  for (let k = 0; k < NM; k++) coef[k] = o0[(4 + NC + k) * NA + d.a];
+  for (let k = 0; k < NM; k++) {
+    const ck = coef[k], base = k * P * P;
+    for (let gy = 0; gy < gh; gy++) {
+      const row = base + (gy0 + gy) * P + gx0, o = gy * gw;
+      for (let gx = 0; gx < gw; gx++) lg[o + gx] += ck * protos[row + gx];
+    }
+  }
+  const m = { x0, y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
+  m.bits = new Uint8Array(m.w * m.h);
+  let area = 0;
+  for (let y = 0; y < m.h; y++) {
+    const sy = Math.min(Math.max((y0 + y + 0.5) / 4 - 0.5, 0), P - 1) - gy0;
+    const iy = Math.min(Math.max(Math.floor(sy), 0), gh - 1), iy1 = Math.min(iy + 1, gh - 1), fy = sy - iy;
+    for (let x = 0; x < m.w; x++) {
+      const sx = Math.min(Math.max((x0 + x + 0.5) / 4 - 0.5, 0), P - 1) - gx0;
+      const ix = Math.min(Math.max(Math.floor(sx), 0), gw - 1), ix1 = Math.min(ix + 1, gw - 1), fx = sx - ix;
+      const v = (lg[iy * gw + ix] * (1 - fx) + lg[iy * gw + ix1] * fx) * (1 - fy) +
+                (lg[iy1 * gw + ix] * (1 - fx) + lg[iy1 * gw + ix1] * fx) * fy;
+      if (v > 0) { m.bits[y * m.w + x] = 1; area++; }
+    }
+  }
+  m.area = area;
+  return m;
+}
+
+async function infer(img) {
+  const t0 = performance.now();
+  const x = prepare(img);
+  const t1 = performance.now();
+  const out = await session.run({ images: x });
+  const o0 = out.output0.data, pr = out.output1.data;
+  const t2 = performance.now();
+  const dets = decode(o0, pr, META.conf);
+  const t3 = performance.now();
+  return { dets, t: [t1 - t0, t2 - t1, t3 - t2] };
+}
+
+// ------------------------------------------------------------------ judging and drawing
+function judge(dets, gts) {
+  for (const g of gts) {
+    const xs = g.pts.map(p => p[0] * S), ys = g.pts.map(p => p[1] * S);
+    g.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    g.used = false;
+  }
+  for (const d of dets) d.verdict = null;
+  for (const classAware of [true, false]) {
+    for (const d of dets) {
+      if (d.verdict) continue;
+      let best = -1, bi = IOU_MATCH;
+      gts.forEach((g, j) => {
+        if (g.used || (classAware && g.c !== d.c)) return;
+        const v = boxIou(d.box, g.box);
+        if (v >= bi) { bi = v; best = j; }
+      });
+      if (best >= 0) { gts[best].used = true; d.verdict = classAware ? "right" : "wrong_material"; d.truth = META.names[gts[best].c]; }
+    }
+  }
+  for (const d of dets) if (!d.verdict) d.verdict = "false_alarm";
+}
+
+const COL = { right: [10, 172, 35], wrong_material: [251, 179, 21], false_alarm: [220, 60, 61] };
+
+function draw(res, gts) {
+  const ctx = $("cv").getContext("2d"), im = ctx.createImageData(S, S), px = im.data;
+  for (const d of res.dets) {
+    const m = d.mask, [r, g, b] = COL[d.verdict];
+    const on = (x, y) => x >= 0 && y >= 0 && x < m.w && y < m.h && m.bits[y * m.w + x];
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+      if (!m.bits[y * m.w + x]) continue;
+      // outline 2 px wide: a pixel of the piece with an outside pixel within 2 px
+      const edge = !on(x - 1, y) || !on(x + 1, y) || !on(x, y - 1) || !on(x, y + 1) ||
+        !on(x - 2, y) || !on(x + 2, y) || !on(x, y - 2) || !on(x, y + 2);
+      const k = ((m.y0 + y) * S + m.x0 + x) * 4;
+      px[k] = r; px[k + 1] = g; px[k + 2] = b; px[k + 3] = edge ? 255 : 80;
+    }
+  }
+  ctx.putImageData(im, 0, 0);
+  $("svg").innerHTML = ""; $("marks").innerHTML = "";
+  if (showTruth) for (const g of gts.filter(g => !g.used)) {
+    const pts = g.pts.map(p => `${p[0] * 1000},${p[1] * 1000}`).join(" ");
+    $("svg").insertAdjacentHTML("beforeend",
+      `<polygon points="${pts}" fill="rgba(255,255,255,.08)" stroke="#000" stroke-opacity=".5" stroke-width="4" vector-effect="non-scaling-stroke"/>` +
+      `<polygon points="${pts}" fill="none" stroke="#fff" stroke-width="1.8" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>`);
+    chip(`<i class="missed"></i>Missed <small>${META.names[g.c]}</small>`, (g.box[0] + g.box[2]) / 2, g.box[1]);
+  }
+  const icon = { right: "&#10003;", wrong_material: "!", false_alarm: "&#10005;" };
+  for (const d of res.dets) {
+    const extra = d.verdict === "wrong_material" ? ` <small>real: ${d.truth}</small>` : d.verdict === "false_alarm" ? " <small>false alarm</small>" : "";
+    chip(`<i class="${d.verdict}">${icon[d.verdict]}</i>${META.names[d.c]} <small>${Math.round(100 * d.s)}%</small>${extra}`,
+      (d.box[0] + d.box[2]) / 2, d.box[1]);
+  }
+  const n = res.dets.length;
+  badge(n ? "find" : "on", n ? `${n} LITTER DETECTED` : "CLEAR - NO LITTER FOUND");
+}
+
+function chip(html, cx, top) {
+  const el = document.createElement("div");
+  el.className = "chip"; el.innerHTML = html;
+  el.style.left = Math.min(Math.max(100 * cx / S, 12), 88) + "%";
+  el.style.top = Math.max(100 * top / S - 0.8, 7) + "%";
+  $("marks").appendChild(el);
+}
+
+function clearMarks() { $("cv").getContext("2d").clearRect(0, 0, S, S); $("svg").innerHTML = ""; $("marks").innerHTML = ""; }
+
+// ------------------------------------------------------------------ stats
+function renderStats() {
+  if (times.length) {
+    const avg = k => times.reduce((a, t) => a + t[k], 0) / times.length;
+    const inf = avg(1), tot = avg(0) + avg(1) + avg(2);
+    $("sInf").innerHTML = `${fmt(inf)}<small>ms</small>`;
+    $("sFps").textContent = fmt(1000 / tot, tot > 1000 ? 2 : 1);
+    $("sTot").innerHTML = `${fmt(tot)}<small>ms</small>`;
+    $("speedN").textContent = `average of ${times.length} picture${times.length > 1 ? "s" : ""}`;
+  }
+  const s = Object.values(session_stats);
+  if (!s.length) return;
+  const sum = k => s.reduce((a, x) => a + x[k], 0), pieces = sum("pieces");
+  $("sessN").textContent = `${s.length} picture${s.length > 1 ? "s" : ""} checked`;
+  $("tFound").innerHTML = pieces ? `${fmt(100 * sum("found") / pieces)}<small>%</small>` : "-";
+  $("tFoundSub").textContent = `${sum("found")} of ${pieces} pieces`;
+  $("tRight").innerHTML = pieces ? `${fmt(100 * sum("right") / pieces)}<small>%</small>` : "-";
+  $("tRightSub").textContent = `${sum("right")} of ${pieces} pieces`;
+  $("tFa").textContent = sum("fa");
+}
+
+function renderMeta(deviceName) {
+  const o = META.official;
+  $("aMap").innerHTML = `${fmt(o.mask_map, 1)}<small>%</small>`; $("aMapM").style.width = o.mask_map + "%";
+  $("aMap50").innerHTML = `${fmt(o.mask_map50, 1)}<small>%</small>`; $("aMap50M").style.width = o.mask_map50 + "%";
+  $("aMiou").innerHTML = `${fmt(o.miou, 1)}<small>%</small>`; $("aMiouM").style.width = o.miou + "%";
+  $("accN").textContent = `${o.test_images} pictures, COCO scoring`;
+  $("accNote").textContent = `mAP50-95: how closely the outlines match the real litter, averaged over 10 strictness levels ` +
+    `(the challenge's main score). mIoU: share of the litter pixels outlined with the right material, averaged over the 7 materials. ` +
+    `On the ${o.clean_images} test pictures with no copy in training (the ones shown here): mask mAP50-95 ${fmt(o.clean_mask_map, 1)} %.`;
+  $("facts").innerHTML = [
+    ["Model", `${o.arch.replace("yolo", "YOLO")} (segmentation: outlines + material)`],
+    ["Size", `${fmt(o.params_m, 1)} M parameters, ${fmt(o.gflops, 1)} GFLOPs per picture`],
+    ["File", `ONNX, ${fmt(o.model_mb, 0)} MB, full precision (float32)`],
+    ["Runs on", `this phone${deviceName ? " (" + deviceName + ")" : ""}: ${backend}`],
+    ["Internet", "not needed: the laptop only sends the page, the model and the pictures over WiFi"],
+    ["Target board", "NVIDIA Jetson Orin Nano Super: about 12-18 ms per picture (estimated)"],
+    ["Pictures", META.about],
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+}
+
+// ------------------------------------------------------------------ navigation
+function loadImg(i) {
+  return new Promise((ok, bad) => { const im = $("img"); im.onload = () => ok(im); im.onerror = () => bad(new Error("picture " + i)); im.src = "/img/" + i; });
+}
+
+async function show() {
+  if (!session) return;
+  const i = pos, my = ++token;
+  $("num").textContent = `${i + 1} / ${META.n}`;
+  clearMarks(); $("caption").textContent = "";
+  $("frame").classList.add("scanning"); badge("busy", "ANALYSING ON THIS PHONE...");
+  busy = true;
+  try {
+    const [img, gts] = await Promise.all([loadImg(i), fetch("/gt/" + i).then(r => r.json())]);
+    if (my !== token) { busy = false; return; }
+    const res = await infer(img);
+    busy = false;
+    if (my !== token) return;
+    times.push(res.t);
+    judge(res.dets, gts);
+    session_stats[i] = { pieces: gts.length, found: res.dets.filter(d => d.verdict !== "false_alarm").length,
+      right: res.dets.filter(d => d.verdict === "right").length, fa: res.dets.filter(d => d.verdict === "false_alarm").length };
+    $("frame").classList.remove("scanning");
+    last = { res, gts };
+    draw(res, gts);
+    $("caption").textContent = `${META.files[i]} · AI ${fmt(res.t[1])} ms on this phone`;
+    renderStats();
+    if (playing) playTimer = setTimeout(() => step(1), 1500);
+  } catch (e) { busy = false; $("frame").classList.remove("scanning"); fail(e); stopPlay(); }
+}
+
+function step(d) { pos = (pos + d + META.n) % META.n; show(); }
+function stopPlay() { playing = false; clearTimeout(playTimer); $("play").classList.remove("on"); $("play").innerHTML = "&#9654; Auto-play"; }
+$("prev").onclick = () => { stopPlay(); step(-1); };
+$("next").onclick = () => { stopPlay(); step(1); };
+$("play").onclick = () => {
+  if (playing) return stopPlay();
+  playing = true; $("play").classList.add("on"); $("play").innerHTML = "&#10074;&#10074; Pause";
+  if (!busy) step(1);
+};
+$("truth").onclick = () => {
+  showTruth = !showTruth;
+  $("truth").textContent = "Missed litter: " + (showTruth ? "shown" : "hidden");
+  if (last) draw(last.res, last.gts);
+};
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") $("next").click(); else if (e.key === "ArrowLeft") $("prev").click();
+  else if (e.key === " ") { e.preventDefault(); $("play").click(); }
+});
+let tx = null;                                        // swipe left / right on the picture
+$("frame").addEventListener("touchstart", e => { tx = e.touches[0].clientX; }, { passive: true });
+$("frame").addEventListener("touchend", e => {
+  if (tx == null) return;
+  const dx = e.changedTouches[0].clientX - tx; tx = null;
+  if (Math.abs(dx) > 50) { stopPlay(); step(dx < 0 ? 1 : -1); }
+});
+
+// ------------------------------------------------------------------ start
+async function selfTest(n) {               // ?selftest=N: run N pictures and send the answers to the laptop
+  const out = { backend, ua: navigator.userAgent, pictures: {} };
+  for (let i = 0; i < n; i++) {
+    const img = await loadImg(i), res = await infer(img);
+    out.pictures[META.files[i]] = { dets: res.dets.map(d => ({ c: d.c, s: +d.s.toFixed(3), box: d.box.map(v => +v.toFixed(1)), mask_px: d.mask.area })), t: res.t.map(v => +v.toFixed(1)) };
+  }
+  await fetch("/api/report", { method: "POST", body: JSON.stringify(out) });
+  return out;
+}
+
+(async function start() {
+  try {
+    META = await (await fetch("/api/meta")).json();
+    let deviceName = "";
+    try { if (navigator.userAgentData) deviceName = (await navigator.userAgentData.getHighEntropyValues(["model"])).model || ""; } catch (e) {}
+    const bytes = await fetchModel();
+    $("loadTitle").textContent = "Preparing the model on this phone";
+    $("loadText").textContent = "First run: the phone sets the model up (a few seconds).";
+    session = await makeSession(bytes);
+    const warm = await infer(await loadImg(0));            // first run sets up the engine: not counted
+    $("loading").hidden = true;
+    status("on", backend.startsWith("Graphics") ? "On the phone · GPU" : "On the phone · CPU");
+    $("device").textContent = `Runs on: ${backend}${deviceName ? " · " + deviceName : ""} · first run (set-up) ${fmt(warm.t[1])} ms, not counted.`;
+    renderMeta(deviceName);
+    if (qs.get("selftest")) { badge("busy", "SELF-TEST"); await selfTest(+qs.get("selftest")); badge("on", "SELF-TEST SENT"); }
+    pos = Math.max(0, (+qs.get("pic") || 1) - 1) % META.n;
+    show();
+  } catch (e) { fail(e); }
+})();
+</script>
+</body>
+</html>

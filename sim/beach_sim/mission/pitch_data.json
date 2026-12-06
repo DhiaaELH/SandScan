@@ -631,7 +631,7 @@
   },
   "ablation": [
    {
-    "config": "Baseline · human masks, default augmentation",
+    "config": "Baseline: YOLO26 small, human masks",
     "seeds": "4",
     "map": "75.3 ± 0.1",
     "map50": "92.0 ± 0.3",
@@ -641,7 +641,7 @@
     "hl": true
    },
    {
-    "config": "+ SAM 2 teacher masks",
+    "config": "+ SAM 2.1 teacher masks",
     "seeds": "1",
     "map": "66.5",
     "map50": "91.6",
@@ -650,7 +650,7 @@
     "f1": "89.5"
    },
    {
-    "config": "+ SAM 2 masks + nadir rotation / flips",
+    "config": "+ SAM 2.1 masks, rotations and flips",
     "seeds": "1",
     "map": "63.8",
     "map50": "88.5",
@@ -659,7 +659,7 @@
     "f1": "85.6"
    },
    {
-    "config": "YOLO11 small-seg · same recipe (family 1)",
+    "config": "YOLO11 small, same recipe (older family)",
     "seeds": "1",
     "map": "73.9",
     "map50": "91.1",
@@ -677,49 +677,39 @@
   },
   "p5": [
    [
-    "Export",
-    "ONNX · NCNN FP16 · OpenVINO INT8 · TensorRT FP16 on the Jetson",
-    "final/"
+    "Export formats",
+    "ONNX · NCNN FP16 · OpenVINO INT8 · TensorRT FP16",
+    "one set of trained weights"
    ],
    [
-    "Runs on the board",
-    "Android phone (NCNN FP16) · Jetson (TensorRT)",
-    "measured 9–12 h with board_bench.py"
+    "Target boards",
+    "Jetson Orin Nano (TensorRT) · Android phone (in Chrome)",
+    "phone: live demo"
    ],
    [
     "Speed",
-    "51.8 FPS on our RTX 5060 · Jetson Orin Nano Super 55–80 FPS (est.)",
-    "Jetson level 1 (≥ 30 FPS)"
+    "51.8 FPS on our desktop RTX 5060 · Jetson 55–80 FPS (est.)",
+    "Jetson: level 1 (≥ 30 FPS)"
    ],
    [
     "Latency p50 / p95",
-    "18.9 / 22.5 ms on our RTX 5060",
+    "18.9 / 22.5 ms on the RTX 5060",
     "Jetson p95 < 40 ms (est.)"
    ],
    [
-    "RAM · model size",
-    "1.8 GB process · 22 MB (FP32), 11 MB (FP16)",
-    ""
+    "Size · complexity",
+    "11.4 M parameters · 37.3 GFLOPs · 22 MB (11 MB in FP16)",
+    "1.8 GB of RAM in use"
    ],
    [
-    "Energy",
-    "USB wattmeter on stage · board_bench.py reads the Jetson's power sensors",
-    "W · J/picture · FPS/W"
+    "Accuracy after compression",
+    "FP32 76.6 · FP16 77.0 · INT8 77.2",
+    "no loss (Ultralytics scorer)"
    ],
    [
-    "Temperature",
-    "logged during the run, with GPU-clock throttling check",
-    "board_bench.py"
-   ],
-   [
-    "Accuracy after quantization",
-    "INT8 77.2 · FP16 77.0 vs FP32 76.6",
-    "no loss"
-   ],
-   [
-    "Complexity",
-    "11.4 M parameters · 37.3 GFLOPs = 18.7 G MACs at 640 px",
-    ""
+    "Energy · temperature",
+    "not measured yet: board_bench.py logs them on a real board",
+    "we only show estimates"
    ]
   ]
  }
