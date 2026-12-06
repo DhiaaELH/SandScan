@@ -1369,12 +1369,14 @@ func _board_slide(delta: float) -> Transform3D:
 		var me := []
 		for v in [c["ram"], c["energy"]]:
 			if str(v) != "-":
-				me.append(str(v))
+				me.append(str(v).replace(" (estimate)", " (est.)"))   # the full word does not fit the line
+		# the card's note goes under its last figure, in small type (a 6th big line would run into the title)
+		var note := str(c.get("note", ""))
 		if not me.is_empty():
-			_lock("Memory · energy", "  ·  ".join(me), Vector2(0.05, y), true)
+			_lock("Memory · energy", "  ·  ".join(me), Vector2(0.05, y), true, note)
 			y += 0.09
-		if c.has("note"):
-			_lock("Note", c["note"], Vector2(0.05, y), true)
+		elif note != "":
+			_lock("Note", note, Vector2(0.05, y), true)
 	_drive_replay()
 	return _mix(_chase(4.2, 7.2, -0.6, delta), _drone_eye(), (st - t_fly - 2.0) / 2.5)
 
