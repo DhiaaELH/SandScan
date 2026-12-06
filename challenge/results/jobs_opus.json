@@ -1,0 +1,28 @@
+{
+ "results": {
+  "s_samdef_s0": "already done (kept)",
+  "s_base_s1": "ok",
+  "s_base_s2": "ok",
+  "y11s_base_s0": "ok",
+  "s_base_s3": "ok",
+  "export_best": "ok"
+ },
+ "hours": 2.8475110483169557,
+ "settings": {
+  "team": "TEAM",
+  "hours": 0.8,
+  "epochs": 9,
+  "budget": 2.7,
+  "batch": 16,
+  "workers": 2,
+  "jobs": "s_samdef_s0,s_base_s1,s_base_s2,y11s_base_s0,s_base_s3,export_best"
+ },
+ "versions": {
+  "python": "3.12.16",
+  "torch": "2.11.0+cu128",
+  "ultralytics": "8.4.226",
+  "numpy": "2.5.4",
+  "cv2": "5.1.0",
+  "gpu": "NVIDIA GeForce RTX 5060"
+ }
+}

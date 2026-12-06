@@ -1,0 +1,28 @@
+21:04:33 [0.00 h] GPU: NVIDIA GeForce RTX 5060 | hours per training 0.75 | budget 6.0
+21:07:43 [0.05 h] dataset: {'train': 7624, 'valid': 475, 'test': 1440} | train after balancing: 13268 | test_clean: 587
+21:07:43 [0.05 h] start s_base_s0 | log: challenge\kaggle\_local\out\logs\sam_refine.log
+21:14:38 [0.00 h] GPU: NVIDIA GeForce RTX 5060 | hours per training 0.7 | budget 5.8
+21:14:38 [0.00 h] dataset: {'train': 7624, 'valid': 475, 'test': 1440} | train after balancing: 13268 | test_clean: 587
+21:14:38 [0.00 h] start s_base_s0 | log: challenge\kaggle\_local\out\logs\sam_refine.log
+21:59:26 [0.00 h] GPU: NVIDIA GeForce RTX 5060 | hours per training 0.8 | budget 4.7
+21:59:26 [0.00 h] dataset: {'train': 7624, 'valid': 475, 'test': 1440} | train after balancing: 13268 | test_clean: 587
+21:59:26 [0.00 h] sam_refine already done, skipped
+21:59:26 [0.00 h] start s_sam_s0 | log: challenge\kaggle\_local\out\logs\s_base_s0.log
+23:20:15 [0.00 h] GPU: NVIDIA GeForce RTX 5060 | hours per training 0.8 | budget 3.6
+23:20:15 [0.00 h] dataset: {'train': 7624, 'valid': 475, 'test': 1440} | train after balancing: 13268 | test_clean: 587
+23:20:15 [0.00 h] s_base_s0 already done, skipped
+23:20:15 [0.00 h] start s_samdef_s0 | log: challenge\kaggle\_local\out\logs\s_samdef_s0.log
+23:58:13 [0.63 h] s_samdef_s0 crashed (exit 1), resuming from the last epoch, attempt 2
+00:05:34 [0.00 h] GPU: NVIDIA GeForce RTX 5060 | hours per training 0.8 | budget 2.7
+00:05:34 [0.00 h] dataset: {'train': 7624, 'valid': 475, 'test': 1440} | train after balancing: 13268 | test_clean: 587
+00:05:34 [0.00 h] s_samdef_s0 already done, skipped
+00:05:34 [0.00 h] start s_base_s1 | log: challenge\kaggle\_local\out\logs\export_best.log 
+02:38:14 [2.54 h] export_best ok in 4 min
+02:56:23 [2.85 h] ALL DONE {
+ "s_samdef_s0": "already done (kept)",
+ "s_base_s1": "ok",
+ "s_base_s2": "ok",
+ "y11s_base_s0": "ok",
+ "s_base_s3": "ok",
+ "export_best": "ok"
+}

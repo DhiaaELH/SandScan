@@ -1,0 +1,22 @@
+{
+ "chosen_on_valid": "s_base_s0",
+ "imgsz": 640,
+ "pytorch_fp32": {
+  "test_mask_mAP50_95": 0.7664843979147972,
+  "test_mask_mAP50": 0.9316245345024736
+ },
+ "ncnn_fp16": {
+  "file": "challenge\\kaggle\\_local\\out\\runs\\s_base_s0\\weights\\quant\\best_ncnn_model",
+  "export_s": 9.3,
+  "test_mask_mAP50_95": 0.7699931499391441,
+  "test_mask_mAP50": 0.9287812542275916,
+  "loss_mask_mAP50_95_points": -0.35
+ },
+ "openvino_int8": {
+  "file": "challenge\\kaggle\\_local\\out\\runs\\s_base_s0\\weights\\quant\\best_int8_openvino_model\\",
+  "export_s": 236.7,
+  "test_mask_mAP50_95": 0.7722286977303344,
+  "test_mask_mAP50": 0.9254955902671672,
+  "loss_mask_mAP50_95_points": -0.57
+ }
+}

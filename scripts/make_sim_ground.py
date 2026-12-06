@@ -28,10 +28,11 @@ def main():
     ap.add_argument("--zones", type=int, default=4)
     ap.add_argument("--chunks", type=int, default=2, help="split into chunks x chunks textures")
     ap.add_argument("--overlap", type=float, default=0.25, help="how much neighbouring patches overlap (0..0.5)")
+    ap.add_argument("--assets", default=None, help="assets folder in data/ (default sim_assets; jury beach: sim_assets_jury)")
     ap.add_argument("--harmonize", type=float, default=0.7, help="0 = keep patch colours, 1 = force zone colour")
     args = ap.parse_args()
     rng = np.random.default_rng(0)
-    base = ROOT / "data" / "sim_assets" / args.split
+    base = ROOT / "data" / (args.assets or "sim_assets") / args.split
     src_mpp = json.loads((base / "manifest.json").read_text(encoding="utf-8"))["metres_per_px"]
 
     # 1) load patches at the floor resolution

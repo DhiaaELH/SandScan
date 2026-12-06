@@ -1,0 +1,18 @@
+{
+ "objects": 16362,
+ "sam_masks_kept": 16300,
+ "kept_pct": 99.62107321843295,
+ "iou_sam_vs_human_median": 0.8811932185571507,
+ "iou_sam_vs_human_mean": 0.8619977664283028,
+ "kept_per_class": {
+  "Cardboar": "1150/1153",
+  "Fabrics": "2006/2014",
+  "Glass": "1605/1607",
+  "Metal": "1080/1080",
+  "Other": "1632/1648",
+  "Plastic": "8008/8018",
+  "Wood": "819/842"
+ },
+ "seconds": 1102.5395150184631,
+ "teacher": "sam2.1_b"
+}

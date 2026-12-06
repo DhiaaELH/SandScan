@@ -10,6 +10,7 @@ extends Node3D
 ##       C camera survey/scenic, M markers on/off, N new beach, +/- autopilot speed, G graphics laptop/desktop,
 ##       H help, Esc quit
 ## Command line: -- --quality laptop|desktop (default: picked from the graphics card)
+##               -- --beach jury   beach of never-seen GREENATHON test pictures (data/sim_assets_jury, for the final model)
 
 const ASSETS_REL := "../../data/sim_assets/test"
 const N_LITTER := 140
@@ -108,7 +109,12 @@ var demo_shot := 0
 
 func _ready() -> void:
 	randomize()
-	assets_dir = ProjectSettings.globalize_path("res://").path_join(ASSETS_REL).simplify_path()
+	var rel := ASSETS_REL
+	var ua := OS.get_cmdline_user_args()
+	if ua.has("--beach") and ua.find("--beach") + 1 < ua.size():
+		# -- --beach jury: the beach made of the GREENATHON test pictures the final model never saw
+		rel = "../../data/sim_assets_%s/test" % ua[ua.find("--beach") + 1]
+	assets_dir = ProjectSettings.globalize_path("res://").path_join(rel).simplify_path()
 	beach = JSON.parse_string(FileAccess.get_file_as_string(assets_dir.path_join("beach/beach.json")))
 	manifest = JSON.parse_string(FileAccess.get_file_as_string(assets_dir.path_join("manifest.json")))
 	_build_beach()

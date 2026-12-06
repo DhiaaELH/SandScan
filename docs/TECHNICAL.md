@@ -382,6 +382,17 @@ Speed estimates use these figures:
   adds up to 3 YOLO models found in `runs/challenge/<name>/weights/best.pt` as extra cards (keys 7–9), with
   the `yolo:` brain. Copy the Kaggle job's `out/runs/<job>/` folders there. RF-DETR models cannot be loaded
   by the helper yet.
+- **The final model is card 7** (`runs/challenge/final_yolo26s`, YOLO26 small-seg, section 11). When a
+  `metrics.json` sits next to the weights, the helper names the card "Final model (Jetson)", draws its
+  outlines (at most 64 points each) and uses confidence 0.56, the best F1 on the **valid** pictures.
+- **Fair beach for the final model:** the jury's dataset has the same photos as ours, split differently:
+  323 of the 368 pictures our default beach is made from are in the jury's training split. So the final
+  model gets its own beach, made only of jury test pictures that have no copy in train or valid. No download
+  and no pictures in git: `challenge/results/jury_beach_pictures.json` lists where 493 of them are in the
+  Zenodo copy every PC has (`base augmentee/base2`); `scripts/setup_laptop.ps1` builds it, or
+  `.venv\Scripts\python scripts\make_jury_beach.py`. Then
+  `powershell -ExecutionPolicy Bypass -File live_cards.ps1 -Beach jury`. The info line of every card says
+  which beach is fair for it (the default beach stays the fair one for the earlier cards).
 
 ## 10. Status and next tasks
 
@@ -407,3 +418,25 @@ Speed estimates use these figures:
    `data/sim_assets/test` from the original test pictures (300 of the 368 honest test pictures are in the
    original training set).
 4. Showcase on new beach footage: `test_bench.py --input`.
+
+## 11. GREENATHON final model (Coastal-FoundationSeg)
+
+Trained on the jury's dataset (Roboflow `anas-aouadi-28tuc` v1: 7,624 train / 475 valid / 1,440 test) with
+`challenge/kaggle/opus.py`, which reuses Dhia's `pipeline.py` (data prep, balancing, SAM 2.1 teacher, COCO
+evaluation, exports) and `run_desktop.py` (single-GPU settings). One RTX 5060, 9 epochs per run (~40 min).
+Full write-up with every table: `challenge/results/RESULTS.md`; scores of every run, statistics and the
+exported final model (ONNX, NCNN FP16, OpenVINO INT8) are in `challenge/results/` too.
+
+| | Test (official COCO answer key) |
+|---|---|
+| **YOLO26 small-seg, 4 seeds** | mask mAP50-95 **75.3 ± 0.1**, mask mAP50 92.0, mIoU **82.6**, mask F1 89.3 |
+| Pictures with no copy in training (587) | mask mAP50-95 74.6 |
+| + SAM 2 teacher masks | 66.5 (mAP50 91.6: finds as well, but SAM's contour style loses points at IoU 0.95) |
+| + SAM 2 masks + nadir rotation | 63.8 |
+| YOLO11 small-seg, same recipe | 73.9 |
+| After INT8 (OpenVINO) / FP16 (NCNN) | no loss (77.2 / 77.0 vs 76.6, Ultralytics scorer) |
+
+Exports: ONNX, NCNN FP16 (phone), OpenVINO INT8; TensorRT is built on the Jetson from the ONNX file.
+Board measurements (PDF part P5): `challenge/kaggle/board_bench.py` (FPS, latency p50/p95, RAM, power,
+J/picture, temperature, throttling). Reference on the RTX 5060 (PyTorch FP32): 51.8 FPS, p95 22.5 ms.
+Presentation numbers: `sim/beach_sim/mission/pitch_data.json` ("challenge", "dataset", "baseline", "test").

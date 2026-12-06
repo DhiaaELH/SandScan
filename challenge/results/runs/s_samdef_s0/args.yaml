@@ -1,0 +1,14 @@
+task: segment
+mode: train
+model: challenge\kaggle\_local\data\balanced_sam\data.yaml
+epochs: 9
+time: null
+patience: 1000
+batch: 16
+imgsz: 640
+save: true
+save_period: -1
+cache: false
+device: "0"
+workers: 1
+project: challenge\kaggle\_local\out\runs\s_samdef_s0

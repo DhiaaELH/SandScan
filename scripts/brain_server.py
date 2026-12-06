@@ -22,6 +22,7 @@ Each detection: {cls, name, x, y, score} in camera-picture fractions; YOLO optio
 """
 import argparse
 import json
+import os
 import socket
 import struct
 import sys
@@ -107,6 +108,9 @@ class Esp32Brain:
         return out
 
 
+BEACH = os.environ.get("SANDSCAN_BEACH", "default")     # set by live_cards.ps1 -Beach jury
+
+
 class YoloBrain:
     def __init__(self, weights):
         from ultralytics import YOLO
@@ -114,15 +118,33 @@ class YoloBrain:
         self.run_name = Path(weights).parent.parent.name
         self.imgsz = self.model.ckpt.get("train_args", {}).get("imgsz", 640) if hasattr(self.model, "ckpt") else 640
         self.info = f"YOLO {Path(weights).parent.parent.name} ({self.imgsz}px, GPU)"
+        self.conf = 0.35
+        # GREENATHON challenge model (runs/challenge/<name>/ with metrics.json from challenge/kaggle/opus.py)
+        mj = Path(weights).parent.parent / "metrics.json"
+        if mj.exists():
+            m = json.loads(mj.read_text())
+            arch = Path(m.get("arch", "yolo")).stem.replace("yolo", "YOLO").replace("-seg", "")
+            self.card, self.card_name = "final", "Final model (Jetson)"
+            self.conf = 0.56      # confidence with the best F1 on the VALID pictures (box and mask F1 0.88)
+            beach = (" | beach: jury test pictures it never saw (fair test)" if BEACH == "jury" else
+                     " | WARNING: 323 of the 368 pictures this beach is made from are in the jury's training"
+                     " pictures, so it looks better here than it really is: start live_cards.ps1 -Beach jury")
+            self.info = (f"{self.run_name} {self.card_name}: {arch}-seg {self.imgsz}px, outlines | jury test: mask mAP50-95 "
+                         f"{100 * m['test']['segm']['mAP50_95']:.1f}, mIoU {100 * m['test_miou']['mIoU_classes']:.1f}"
+                         f" | Jetson Orin Nano Super ~12-18 ms per picture (estimated); here: real PC GPU time{beach}")
 
     def infer(self, tiles):
-        res = self.model.predict(list(tiles), imgsz=self.imgsz, conf=0.35, verbose=False)
+        res = self.model.predict(list(tiles), imgsz=self.imgsz, conf=self.conf, verbose=False)
         out = []
         for r in res:
             b = r.boxes
             xywhn = b.xywhn.cpu().numpy()
-            out.append([(int(c), float(x), float(y), float(s))
-                        for (x, y, _, _), c, s in zip(xywhn, b.cls.cpu().numpy(), b.conf.cpu().numpy())])
+            polys = r.masks.xyn if r.masks is not None else [None] * len(xywhn)    # outlines, picture fractions
+            # at most 64 points per outline: light to send and to draw on the laptop's integrated graphics
+            out.append([(int(c), float(x), float(y), float(s),
+                         [[float(px), float(py)] for px, py in p[::max(1, len(p) // 64)]]
+                         if p is not None and len(p) >= 3 else None)
+                        for (x, y, _, _), c, s, p in zip(xywhn, b.cls.cpu().numpy(), b.conf.cpu().numpy(), polys)])
         return out
 
 
@@ -180,6 +202,9 @@ class OptionBrain:
                           " pictures, so it looks better here than it really is")
         else:
             speed = f" | {r[3]} per picture on the card (estimated)" if r else ""
+        if BEACH == "jury":
+            speed += (" | WARNING (jury beach): built for the final model; the earlier models were trained on the"
+                      " original photos of many of these pictures, so they look better here than they really are")
         self.info = f"{opt} {self.card_name}: {label}{test}{speed}"
 
     def infer(self, tiles):

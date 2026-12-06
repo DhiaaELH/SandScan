@@ -1,14 +1,12 @@
 {
- "_note": "Every number below is copied from the repo (source given). measured=false means an estimate. Edit after the 9-12h board measurements.",
+ "_note": "Every number below is copied from the repo (source given). measured=false means an estimate. Challenge numbers: challenge/kaggle/_local/out (RESULTS.md, summary.md, f1.md, export/quant_check.json). Edit after the 9-12h board measurements.",
  "dataset": {
-  "source": "docs/TECHNICAL.md §3, data/honest/split_report.json",
-  "originals": 3676,
-  "train": 2537,
-  "valid": 547,
-  "test": 368,
-  "leaks": 0,
-  "official_neighbour_pct": 73,
-  "official_dupes": 5,
+  "source": "challenge/kaggle/_local/out/data/stats.json, test_split.json (jury dataset: Roboflow anas-aouadi-28tuc v1)",
+  "total": 9539,
+  "train": 7624,
+  "valid": 475,
+  "test": 1440,
+  "test_clean": 587,
   "classes": [
    "Cardboard",
    "Fabrics",
@@ -19,29 +17,38 @@
    "Wood"
   ],
   "train_objects": [
-   364,
-   799,
-   558,
-   386,
-   509,
-   2739,
-   289
+   1153,
+   2014,
+   1607,
+   1080,
+   1648,
+   8018,
+   842
   ],
-  "leak_box_map50": {
-   "official": 82.0,
-   "honest": 68.2,
-   "source": "README: Original split vs honest split"
-  },
-  "balancing": "copy-paste of litter cut-outs (rare classes) + clean-beach negatives"
+  "train_objects_after": [
+   2554,
+   4853,
+   3247,
+   2397,
+   4024,
+   13718,
+   2204
+  ],
+  "train_pictures_after": 13268,
+  "balancing": "repeat-factor oversampling (LVIS): a picture is repeated clip(sqrt(f_max / f_c), 1, 4) times",
+  "first_round": "our first round: 3,676 pictures, leak-free regrouped split (docs/TECHNICAL.md)"
  },
  "baseline": {
-  "name": "YOLO11 nano-seg",
-  "family": "1 (CNN / YOLO)",
-  "box_map50": 68.2,
-  "finds": 85.3,
-  "names": 75.6,
-  "fa": 3.9,
-  "source": "README (honest split), option H1"
+  "name": "YOLO26 small-seg",
+  "family": "2 (YOLO26)",
+  "val_mask_map50_95": 75.0,
+  "test_mask_map50_95": 75.5,
+  "params_m": 11.4,
+  "gflops": 37.3,
+  "epochs": 9,
+  "why": "n is lighter but less accurate; m doubled the training time for +0.9 pt in our tests",
+  "earlier": "YOLO11 nano · YOLO26 nano / small / medium · FOMO grid detectors",
+  "source": "challenge/kaggle/_local/out/runs/s_base_s0/metrics.json, RESULTS.md"
  },
  "contributions": [
   {
@@ -66,15 +73,15 @@
   }
  ],
  "test": {
-  "model": "YOLO26 medium-seg 640",
-  "mask_map50": 74.8,
-  "box_map50": 76.6,
-  "finds": 86.9,
-  "names": 78.3,
-  "fa": 2.6,
-  "val_mask_map50_95": 48.1,
-  "pi_mask_map50": 67.3,
-  "source": "TECHNICAL §10, boards.md, runs/yolo/*/results.csv (validation)"
+  "model": "YOLO26 small-seg 640",
+  "images": 1440,
+  "mask_map50_95": "75.3 ± 0.1",
+  "mask_map50": "92.0 ± 0.3",
+  "miou": "82.6 ± 0.1",
+  "test_clean": "74.6 ± 0.1",
+  "clean_n": 587,
+  "predictions": 18231,
+  "source": "challenge/kaggle/_local/out/summary.md (4 seeds, official Roboflow COCO answer key)"
  },
  "cards": {
   "esp32cam": {
@@ -91,7 +98,8 @@
    "ram": "95.4 KB (emulated chip)",
    "energy": "66.6 mJ/m2 detector (estimate)",
    "format": "TFLite int8, chip-exact maths",
-   "source": "README, runs/test_bench/results.md, boards.md"
+   "source": "README, runs/test_bench/results.md, boards.md",
+   "note": "the same program on a real ESP32 DevKit V1: 1.06 s per picture, 25 / 25 answers identical to the PC"
   },
   "esp32s3": {
    "name": "ESP32-S3 camera board",
@@ -130,7 +138,7 @@
    "name": "NVIDIA Jetson Orin Nano Super",
    "price": "~$250",
    "option": "J1",
-   "how": "YOLO26 medium-seg, outlines",
+   "how": "YOLO26 small-seg, our final model",
    "category": "Embedded GPU",
    "finds": 86.9,
    "names": 78.3,
@@ -139,10 +147,24 @@
    "ms_measured": false,
    "ram": "-",
    "energy": "-",
-   "format": "YOLO26m-seg 640 px (TensorRT FP16, published speeds)",
+   "format": "ONNX → TensorRT FP16 at 640 px (NCNN FP16 / INT8 also exported)",
    "mask_map50": 74.8,
-   "note": "estimate: not emulated",
-   "source": "README, runs/benchmark/upper_tiers.md"
+   "note": "speed: published TensorRT benchmarks · on screen: our first-round Jetson model's flight",
+   "source": "challenge/kaggle/_local/out/RESULTS.md, runs/benchmark/upper_tiers.md",
+   "locks": [
+    [
+     "Mask mAP50-95 · mIoU (jury test)",
+     "75.3 · 82.6 %"
+    ],
+    [
+     "Speed (est.)",
+     "55–80 FPS  ·  level 1 (Embedded GPU)"
+    ],
+    [
+     "After INT8 / FP16",
+     "no accuracy lost"
+    ]
+   ]
   }
  },
  "barème": {
@@ -298,8 +320,9 @@
   "\"Raspberry Pi Zero W v1.1\" by Vacui (Sketchfab), CC-BY-4.0, shown for the Pi Zero 2 W",
   "ESP32-S3-WROOM-1 3D model by Espressif (kicad-libraries), CC-BY-SA-4.0",
   "Beach sky, sand, rocks, driftwood: Poly Haven (CC0)",
-  "Dataset: TUN-MED-MAR-UAV-LITTER (Roboflow / Zenodo)",
-  "Sounds generated for this presentation"
+  "Sounds generated for this presentation",
+  "Dataset: TUN-MED-MAR-UAV-LITTER (Roboflow, anas-aouadi-28tuc v1), CC BY 4.0",
+  "Teacher: SAM 2.1 (Meta, Apache-2.0) · Models: Ultralytics YOLO26 / YOLO11 (AGPL-3.0)"
  ],
  "bench_acc": {
   "source": "runs/test_bench/results.md (honest test split), runs/benchmark/upper_tiers.md, TECHNICAL §7 zero_shot.json",
@@ -406,9 +429,27 @@
   ]
  },
  "bench_cost": {
-  "source": "runs/test_bench/results.md, runs/benchmark/boards.md + boards.json, runs/benchmark/upper_tiers.md",
+  "source": "runs/test_bench/results.md, runs/benchmark/boards.md + boards.json, runs/benchmark/upper_tiers.md, docs/TECHNICAL.md (real ESP32 DevKit V1), challenge/kaggle/_local/out/RESULTS.md",
   "note": "Memory: measured in Espressif's QEMU emulator. Time and energy: estimated from published calibrations (±50 % above $20). Level: the challenge's FPS grid for the board's category.",
   "rows": [
+   {
+    "board": "ESP32 DevKit V1",
+    "method": "small detector",
+    "ms": 447,
+    "cat": "Microcontroller",
+    "mem": "94.6 KB",
+    "energy": "-",
+    "real": true
+   },
+   {
+    "board": "",
+    "method": "two-step on the chip",
+    "ms": 1059,
+    "cat": "Microcontroller",
+    "mem": "95.4 KB",
+    "energy": "-",
+    "real": true
+   },
    {
     "board": "ESP32-CAM",
     "method": "small detector",
@@ -478,13 +519,14 @@
    },
    {
     "board": "Jetson Orin Nano",
-    "method": "YOLO26 medium, outlines",
-    "ms": 15,
-    "range": "12-18",
+    "method": "YOLO26 small, final model",
+    "ms": 12,
+    "range": "<18",
     "cat": "Embedded GPU",
     "mem": "-",
     "energy": "-",
-    "est": true
+    "est": true,
+    "hl": true
    }
   ]
  },
@@ -564,6 +606,121 @@
     "names": 78.3,
     "est": true
    }
+  ]
+ },
+ "challenge": {
+  "source": "challenge/kaggle/_local/out: summary.md, f1.md, data/sam_refine.json, export/quant_check.json, final/final_model.json",
+  "final": "YOLO26 small-seg, 640 px",
+  "seeds": [
+   75.5,
+   75.2,
+   75.3,
+   75.3
+  ],
+  "mask_map50_95": "75.3 ± 0.1",
+  "mask_map50": "92.0 ± 0.3",
+  "test_clean": "74.6 ± 0.1",
+  "miou": "82.6 ± 0.1",
+  "mask_f1": 89.3,
+  "predictions": 18231,
+  "sam": {
+   "objects": 16362,
+   "kept": 16300,
+   "kept_pct": 99.6,
+   "iou_median": 0.88
+  },
+  "ablation": [
+   {
+    "config": "Baseline · human masks, default augmentation",
+    "seeds": "4",
+    "map": "75.3 ± 0.1",
+    "map50": "92.0 ± 0.3",
+    "clean": "74.6 ± 0.1",
+    "miou": "82.6",
+    "f1": "89.3",
+    "hl": true
+   },
+   {
+    "config": "+ SAM 2 teacher masks",
+    "seeds": "1",
+    "map": "66.5",
+    "map50": "91.6",
+    "clean": "66.9",
+    "miou": "80.8",
+    "f1": "89.5"
+   },
+   {
+    "config": "+ SAM 2 masks + nadir rotation / flips",
+    "seeds": "1",
+    "map": "63.8",
+    "map50": "88.5",
+    "clean": "64.3",
+    "miou": "78.4",
+    "f1": "85.6"
+   },
+   {
+    "config": "YOLO11 small-seg · same recipe (family 1)",
+    "seeds": "1",
+    "map": "73.9",
+    "map50": "91.1",
+    "clean": "73.2",
+    "miou": "80.4",
+    "f1": "88.4",
+    "ref": true
+   }
+  ],
+  "quant": {
+   "pytorch": 76.6,
+   "ncnn_fp16": 77.0,
+   "openvino_int8": 77.2,
+   "note": "test mask mAP50-95, Ultralytics scorer, batch 1"
+  },
+  "p5": [
+   [
+    "Export",
+    "ONNX · NCNN FP16 · OpenVINO INT8 · TensorRT FP16 on the Jetson",
+    "final/"
+   ],
+   [
+    "Runs on the board",
+    "Android phone (NCNN FP16) · Jetson (TensorRT)",
+    "measured 9–12 h with board_bench.py"
+   ],
+   [
+    "Speed",
+    "51.8 FPS on our RTX 5060 · Jetson Orin Nano Super 55–80 FPS (est.)",
+    "Jetson level 1 (≥ 30 FPS)"
+   ],
+   [
+    "Latency p50 / p95",
+    "18.9 / 22.5 ms on our RTX 5060",
+    "Jetson p95 < 40 ms (est.)"
+   ],
+   [
+    "RAM · model size",
+    "1.8 GB process · 22 MB (FP32), 11 MB (FP16)",
+    ""
+   ],
+   [
+    "Energy",
+    "USB wattmeter on stage · board_bench.py reads the Jetson's power sensors",
+    "W · J/picture · FPS/W"
+   ],
+   [
+    "Temperature",
+    "logged during the run, with GPU-clock throttling check",
+    "board_bench.py"
+   ],
+   [
+    "Accuracy after quantization",
+    "INT8 77.2 · FP16 77.0 vs FP32 76.6",
+    "no loss"
+   ],
+   [
+    "Complexity",
+    "11.4 M parameters · 37.3 GFLOPs = 18.7 G MACs at 640 px",
+    ""
+   ]
   ]
  }
 }

@@ -6,13 +6,17 @@
 #                          N new litter | M show real litter | TAB big camera view | H help | Esc quit
 # Each card answers at its ESTIMATED real speed (from runs/benchmark/boards.json); the accuracy is real
 # (the chip cards use the int8 model = exactly what the chip computes).
+# -Beach jury: a beach made of the GREENATHON test pictures the final model never saw (the fair beach for the
+#   final model, key 7). Build it once: .venv\Scripts\python scripts\make_jury_beach.py
+#   Default beach: our own test pictures (the fair beach for the earlier cards).
+param([string]$Beach = "")
 $root = $PSScriptRoot
 # Every option of docs/TESTING_OPTIONS.md (same models, settings and chip-exact maths as test_bench.py).
 # Keys 1-6 = card (DevKit, CAM, S3, Pi Zero, laptop, Jetson), O = next option of that card.
 # Each card opens on its recommended option (README): DevKit/CAM two-step, S3 two-step, Pi YOLO nano.
 $options = "D2 D3 D1 C3 C4 C1 C2 S3 S5 S1 S2 S4 P1 P2 L1 J1 H1 O1".Split(" ")
 $brains = ($options | ForEach-Object { "$_=opt:$_" }) -join ";"
-# Challenge models (GREENATHON Coastal-FoundationSeg, trained on Kaggle): every YOLO model found in
+# Challenge models (GREENATHON Coastal-FoundationSeg, challenge/kaggle/opus.py): every YOLO model found in
 # runs\challenge\<name>\weights\best.pt (or runs\challenge\<name>.pt) becomes one more card (keys 7, 8, 9).
 $challenge = @(Get-ChildItem "$root\runs\challenge" -Recurse -Filter "*.pt" -ErrorAction SilentlyContinue |
   Where-Object { $_.Name -eq "best.pt" -or $_.Directory.Name -eq "challenge" } | Select-Object -First 3)
@@ -52,6 +56,7 @@ if (Test-Brain) {
   New-Item -ItemType Directory -Force $logDir | Out-Null
   $log = Join-Path $logDir "brain_server.log"
   $env:PYTHONUNBUFFERED = "1"
+  $env:SANDSCAN_BEACH = if ($Beach) { $Beach } else { "default" }
   # hidden window, so it cannot be closed by accident; everything it prints goes to the log
   $server = Start-Process -FilePath "$root\.venv\Scripts\python.exe" -WorkingDirectory $root -PassThru `
     -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err" `
@@ -75,7 +80,15 @@ if (Test-Brain) {
 Write-Host "AI helper ready. Opening the simulation..." -ForegroundColor Green
 # Godot is a window program: PowerShell would not wait for it with "& godot", and the AI helper would be
 # stopped right away. So start it and wait explicitly until its window is closed.
-$godot = Start-Process -FilePath "godot" -ArgumentList @("--path", "`"$root\sim\beach_sim`"") -PassThru
+$gargs = @("--path", "`"$root\sim\beach_sim`"")
+if ($Beach) {
+  if (-not (Test-Path "$root\data\sim_assets_$Beach\test\beach\beach.json")) {
+    if ($server) { taskkill /PID $server.Id /T /F | Out-Null }
+    Stop-WithError "No beach data\sim_assets_$Beach yet: build it first with .venv\Scripts\python scripts\make_jury_beach.py"
+  }
+  $gargs += @("--", "--beach", $Beach)
+}
+$godot = Start-Process -FilePath "godot" -ArgumentList $gargs -PassThru
 $godot.WaitForExit()
 # /T also stops the real Python process that the .venv launcher starts
 if ($server) { taskkill /PID $server.Id /T /F | Out-Null }

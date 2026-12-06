@@ -1,0 +1,15 @@
+task: segment
+mode: train
+model: yolo26s-seg.pt
+data: challenge\kaggle\_local\data\balanced_sam\data.yaml
+epochs: 9
+time: null
+patience: 1000
+batch: 16
+imgsz: 640
+save: true
+save_period: -1
+cache: false
+device: "0"
+workers: 2
+project: challenge\kaggle\_local\out\runs\s_sam_s0

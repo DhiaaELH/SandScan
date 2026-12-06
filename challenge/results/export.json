@@ -1,0 +1,17 @@
+{
+ "chosen_on_valid": "s_base_s0",
+ "onnx": {
+  "file": "challenge\\kaggle\\_local\\out\\runs\\s_base_s0\\weights\\best.onnx",
+  "export_s": 8.685559272766113,
+  "test_mask_mAP50_95": 0.7699503441866273,
+  "test_mask_mAP50": 0.9284605887055359
+ },
+ "tflite": {
+  "error": "AssertionError('LiteRT export only supported on Linux x86 and macOS')"
+ },
+ "ncnn": {
+  "file": "challenge\\kaggle\\_local\\out\\runs\\s_base_s0\\weights\\best_ncnn_model",
+  "export_s": 36.01847720146179
+ },
+ "pytorch_test_mask_mAP50_95": 0.7664750438050969
+}

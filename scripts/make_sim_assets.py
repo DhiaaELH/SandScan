@@ -8,7 +8,10 @@ Assets for the 3D simulation, cut from a chosen split (default: TEST, i.e. objec
 Real-world scale: the drone flew 3-7 m high; a 640 px tile covers roughly 1.4 m of beach,
 so 1 px ~ 2.2 mm (assumption, adjustable in the simulation).
 
-Usage:  python scripts/make_sim_assets.py [test|valid|train]
+Usage:  python scripts/make_sim_assets.py [test|valid|train] [dataset]
+        dataset (default honest) = a folder data/<dataset>/<split>/{images,labels}; any other dataset than
+        honest writes data/sim_assets_<dataset>/<split> (e.g. "jury": the GREENATHON test pictures, a beach the
+        final challenge model never saw; built by scripts/make_jury_beach.py)
 """
 import json
 import random
@@ -25,8 +28,9 @@ METRES_PER_PX = 0.0022
 
 def main():
     split = sys.argv[1] if len(sys.argv) > 1 else "test"
-    src = ROOT / "data" / "honest" / split
-    out = ROOT / "data" / "sim_assets" / split
+    dataset = sys.argv[2] if len(sys.argv) > 2 else "honest"
+    src = ROOT / "data" / dataset / split
+    out = ROOT / "data" / ("sim_assets" if dataset == "honest" else f"sim_assets_{dataset}") / split
     rng = random.Random(0)
     items, n_ground = [], 0
     for img_path in sorted((src / "images").iterdir()):

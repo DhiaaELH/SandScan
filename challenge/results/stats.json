@@ -1,0 +1,173 @@
+{
+ "classes": [
+  "Cardboar",
+  "Fabrics",
+  "Glass",
+  "Metal",
+  "Other",
+  "Plastic",
+  "Wood"
+ ],
+ "train": {
+  "images": 7624,
+  "instances": {
+   "Cardboar": 1153,
+   "Fabrics": 2014,
+   "Glass": 1607,
+   "Metal": 1080,
+   "Other": 1648,
+   "Plastic": 8018,
+   "Wood": 842
+  },
+  "images_with_class": {
+   "Cardboar": 1057,
+   "Fabrics": 958,
+   "Glass": 1361,
+   "Metal": 1035,
+   "Other": 866,
+   "Plastic": 4828,
+   "Wood": 725
+  },
+  "objects": 16362,
+  "object_area_pct_quantiles": {
+   "10": 0.38998842239379883,
+   "25": 0.699138268828392,
+   "50": 1.6846776008605957,
+   "75": 3.3118128776550293,
+   "90": 5.57023525238037
+  }
+ },
+ "valid": {
+  "images": 475,
+  "instances": {
+   "Cardboar": 72,
+   "Fabrics": 160,
+   "Glass": 87,
+   "Metal": 67,
+   "Other": 104,
+   "Plastic": 571,
+   "Wood": 53
+  },
+  "images_with_class": {
+   "Cardboar": 63,
+   "Fabrics": 71,
+   "Glass": 75,
+   "Metal": 64,
+   "Other": 57,
+   "Plastic": 318,
+   "Wood": 43
+  },
+  "objects": 1114,
+  "object_area_pct_quantiles": {
+   "10": 0.3919950872659683,
+   "25": 0.6099730730056763,
+   "50": 1.472550630569458,
+   "75": 2.995564788579941,
+   "90": 5.259815454483034
+  }
+ },
+ "test": {
+  "images": 1440,
+  "instances": {
+   "Cardboar": 237,
+   "Fabrics": 427,
+   "Glass": 283,
+   "Metal": 218,
+   "Other": 328,
+   "Plastic": 1618,
+   "Wood": 180
+  },
+  "images_with_class": {
+   "Cardboar": 212,
+   "Fabrics": 197,
+   "Glass": 234,
+   "Metal": 207,
+   "Other": 171,
+   "Plastic": 918,
+   "Wood": 162
+  },
+  "objects": 3291,
+  "object_area_pct_quantiles": {
+   "10": 0.3986835479736328,
+   "25": 0.6945610046386719,
+   "50": 1.6644515097141266,
+   "75": 3.2264232635498047,
+   "90": 5.374479293823242
+  }
+ },
+ "test_clean": {
+  "images": 587,
+  "near_duplicates_of_train_or_valid": 853,
+  "rule": "dHash over 8 rotations/flips, Hamming <= 6 (of 64)"
+ },
+ "balancing": {
+  "repeat_factor_per_class": {
+   "Cardboar": 2.137204781075868,
+   "Fabrics": 2.244920036609866,
+   "Glass": 1.8834520497761618,
+   "Metal": 2.1597995970730497,
+   "Other": 2.361156017022288,
+   "Plastic": 1.0,
+   "Wood": 2.580563958677945
+  },
+  "train_images_after": 13268
+ },
+ "train_before": {
+  "images": 7624,
+  "instances": {
+   "Cardboar": 1153,
+   "Fabrics": 2014,
+   "Glass": 1607,
+   "Metal": 1080,
+   "Other": 1648,
+   "Plastic": 8018,
+   "Wood": 842
+  },
+  "images_with_class": {
+   "Cardboar": 1057,
+   "Fabrics": 958,
+   "Glass": 1361,
+   "Metal": 1035,
+   "Other": 866,
+   "Plastic": 4828,
+   "Wood": 725
+  },
+  "objects": 16362,
+  "object_area_pct_quantiles": {
+   "10": 0.38998842239379883,
+   "25": 0.699138268828392,
+   "50": 1.6846776008605957,
+   "75": 3.3118128776550293,
+   "90": 5.57023525238037
+  }
+ },
+ "train_after": {
+  "images": 13268,
+  "instances": {
+   "Cardboar": 2554,
+   "Fabrics": 4853,
+   "Glass": 3247,
+   "Metal": 2397,
+   "Other": 4024,
+   "Plastic": 13718,
+   "Wood": 2204
+  },
+  "images_with_class": {
+   "Cardboar": 2338,
+   "Fabrics": 2277,
+   "Glass": 2713,
+   "Metal": 2301,
+   "Other": 2092,
+   "Plastic": 7328,
+   "Wood": 1887
+  },
+  "objects": 32997,
+  "object_area_pct_quantiles": {
+   "10": 0.39255619049072266,
+   "25": 0.7275581359863281,
+   "50": 1.6185283660888672,
+   "75": 3.185558319091797,
+   "90": 5.414137840270997
+  }
+ }
+}

@@ -60,6 +60,11 @@ sim/**/*.import
 !/runs/yolo/honest_yolo26m-seg_640_cp/weights/best.pt
 !/runs/yolo/honest_yolo26m-seg_640_cp/args.yaml
 !/runs/yolo/honest_yolo26m-seg_640_cp/results.csv
+# GREENATHON final model (challenge/kaggle/opus.py, chosen on valid): the sim's card 7
+!/runs/challenge/final_yolo26s/weights/best.pt
+!/runs/challenge/final_yolo26s/metrics.json
+!/runs/challenge/final_yolo26s/args.yaml
+!/runs/challenge/final_yolo26s/results.csv
 !/runs/test_bench/results.md
 # ... the scores of the extra-data pilots (evidence; models not uploaded)
 !/runs/fomo/*_plus/results.json
@@ -75,3 +80,7 @@ sim/**/*.import
 /runs/**/model_int8.h
 /runs/**/qemu_*.txt
 /runs/**/export.log
+
+# ---------------------------------------------------------------- GREENATHON challenge: datasets, runs, exports (GBs)
+challenge/kaggle/_local/
+challenge/kaggle/__pycache__/
