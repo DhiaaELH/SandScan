@@ -1,0 +1,11 @@
+Model Information:
+* title:	Raspberry Pi Zero W v1.1
+* source:	https://sketchfab.com/3d-models/raspberry-pi-zero-w-v11-cc45a257f2fd44dd855ee755acad5d6e
+* author:	HunterVacui (https://sketchfab.com/HunterVacui)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Raspberry Pi Zero W v1.1" (https://sketchfab.com/3d-models/raspberry-pi-zero-w-v11-cc45a257f2fd44dd855ee755acad5d6e) by HunterVacui (https://sketchfab.com/HunterVacui) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

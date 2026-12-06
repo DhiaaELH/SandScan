@@ -1,0 +1,8 @@
+﻿# run logs and leftovers of tools/record_all.ps1
+recorded/*.log
+recorded/*.err
+recorded/DONE
+recorded/survey_*.json
+# CAD source and per-face export (esp32s3.glb is the merged version used)
+models/esp32s3/*.STEP
+models/esp32s3/*_faces.glb

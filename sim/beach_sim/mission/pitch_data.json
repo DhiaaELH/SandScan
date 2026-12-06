@@ -1,0 +1,304 @@
+{
+ "_note": "Every number below is copied from the repo (source given). measured=false means an estimate. Edit after the 9-12h board measurements.",
+ "dataset": {
+  "source": "docs/TECHNICAL.md §3, data/honest/split_report.json",
+  "originals": 3676,
+  "train": 2537,
+  "valid": 547,
+  "test": 368,
+  "leaks": 0,
+  "official_neighbour_pct": 73,
+  "official_dupes": 5,
+  "classes": [
+   "Cardboard",
+   "Fabrics",
+   "Glass",
+   "Metal",
+   "Other",
+   "Plastic",
+   "Wood"
+  ],
+  "train_objects": [
+   364,
+   799,
+   558,
+   386,
+   509,
+   2739,
+   289
+  ],
+  "leak_box_map50": {
+   "official": 82.0,
+   "honest": 68.2,
+   "source": "README: Original split vs honest split"
+  },
+  "balancing": "copy-paste of litter cut-outs (rare classes) + clean-beach negatives"
+ },
+ "baseline": {
+  "name": "YOLO11 nano-seg",
+  "family": "1 (CNN / YOLO)",
+  "box_map50": 68.2,
+  "finds": 85.3,
+  "names": 75.6,
+  "fa": 3.9,
+  "source": "README (honest split), option H1"
+ },
+ "contributions": [
+  {
+   "what": "Teacher -> student distillation (ConvNeXt-tiny, EfficientNet-B3 -> MobileNetV4) + EMA + slim first layer",
+   "result": "classifier 58.9 -> 79.7 %",
+   "source": "TECHNICAL §7"
+  },
+  {
+   "what": "Copy-paste augmentation (rare classes)",
+   "result": "YOLO box mAP50 68.2 -> 72.1",
+   "source": "TECHNICAL §7"
+  },
+  {
+   "what": "Two-step on chip (tiny detector + tiny namer)",
+   "result": "material F1 42.5 -> 55.3, false alarms 29 -> 12",
+   "source": "TECHNICAL §7"
+  },
+  {
+   "what": "Open-vocabulary YOLOE-26l, zero-shot (no training)",
+   "result": "finds 53.4 / names 31.1 (our Pi model: 83.8 / 75.2)",
+   "source": "TECHNICAL §7 zero_shot.json"
+  }
+ ],
+ "test": {
+  "model": "YOLO26 medium-seg 640",
+  "mask_map50": 74.8,
+  "box_map50": 76.6,
+  "finds": 86.9,
+  "names": 78.3,
+  "fa": 2.6,
+  "val_mask_map50_95": 48.1,
+  "pi_mask_map50": 67.3,
+  "source": "TECHNICAL §10, boards.md, runs/yolo/*/results.csv (validation)"
+ },
+ "cards": {
+  "esp32cam": {
+   "name": "ESP32-CAM",
+   "price": "$6-10",
+   "option": "C3",
+   "how": "two-step on chip",
+   "category": "Microcontroller",
+   "finds": 74.0,
+   "names": 55.3,
+   "fa": 12.9,
+   "ms": 825,
+   "ms_measured": false,
+   "ram": "95.4 KB (emulated chip)",
+   "energy": "66.6 mJ/m2 detector (estimate)",
+   "format": "TFLite int8, chip-exact maths",
+   "source": "README, runs/test_bench/results.md, boards.md"
+  },
+  "esp32s3": {
+   "name": "ESP32-S3 camera board",
+   "price": "$10-15",
+   "option": "S3",
+   "how": "two-step on chip",
+   "category": "Microcontroller",
+   "finds": 72.7,
+   "names": 56.5,
+   "fa": 9.1,
+   "ms": 238,
+   "ms_measured": false,
+   "ram": "182.6 KB (emulated chip)",
+   "energy": "28.1 mJ/m2 detector (estimate)",
+   "format": "TFLite int8, chip-exact maths",
+   "source": "README, runs/test_bench/results.md, boards.md"
+  },
+  "pizero": {
+   "name": "Raspberry Pi Zero 2 W",
+   "price": "$15",
+   "option": "P1",
+   "how": "YOLO26 nano-seg, outlines",
+   "category": "Single-board computer",
+   "finds": 83.8,
+   "names": 75.2,
+   "fa": 8.4,
+   "ms": 216,
+   "ms_measured": false,
+   "ram": "-",
+   "energy": "220 mJ/m2 (estimate)",
+   "format": "YOLO26n-seg 320 px",
+   "mask_map50": 67.3,
+   "source": "README, boards.md"
+  },
+  "jetson": {
+   "name": "NVIDIA Jetson Orin Nano Super",
+   "price": "~$250",
+   "option": "J1",
+   "how": "YOLO26 medium-seg, outlines",
+   "category": "Embedded GPU",
+   "finds": 86.9,
+   "names": 78.3,
+   "fa": 2.6,
+   "ms": 15,
+   "ms_measured": false,
+   "ram": "-",
+   "energy": "-",
+   "format": "YOLO26m-seg 640 px (TensorRT FP16, published speeds)",
+   "mask_map50": 74.8,
+   "note": "estimate: not emulated",
+   "source": "README, runs/benchmark/upper_tiers.md"
+  }
+ },
+ "barème": {
+  "Microcontroller": {
+   "fps": [
+    5,
+    2,
+    0.5
+   ],
+   "p95": [
+    300,
+    1000
+   ]
+  },
+  "Single-board computer": {
+   "fps": [
+    10,
+    5,
+    2
+   ],
+   "p95": [
+    150,
+    500
+   ]
+  },
+  "Embedded GPU": {
+   "fps": [
+    30,
+    15,
+    5
+   ],
+   "p95": [
+    40,
+    100
+   ]
+  }
+ },
+ "pareto": [
+  {
+   "id": "C3",
+   "card": "ESP32-CAM",
+   "label": "two-step",
+   "ms": 825,
+   "finds": 74.0,
+   "names": 55.3,
+   "price": 8,
+   "onboard": true
+  },
+  {
+   "id": "C4",
+   "card": "ESP32-CAM",
+   "label": "+ laptop helper",
+   "ms": 476,
+   "finds": 75.5,
+   "names": 66.8,
+   "price": 8,
+   "onboard": false
+  },
+  {
+   "id": "S1",
+   "card": "ESP32-S3",
+   "label": "medium detector",
+   "ms": 184,
+   "finds": 75.0,
+   "names": 54.5,
+   "price": 12,
+   "onboard": true
+  },
+  {
+   "id": "S2",
+   "card": "ESP32-S3",
+   "label": "large detector",
+   "ms": 979,
+   "finds": 77.5,
+   "names": 58.6,
+   "price": 12,
+   "onboard": true
+  },
+  {
+   "id": "S3",
+   "card": "ESP32-S3",
+   "label": "two-step",
+   "ms": 238,
+   "finds": 72.7,
+   "names": 56.5,
+   "price": 12,
+   "onboard": true
+  },
+  {
+   "id": "S5",
+   "card": "ESP32-S3",
+   "label": "+ laptop helper",
+   "ms": 279,
+   "finds": 76.2,
+   "names": 66.5,
+   "price": 12,
+   "onboard": false
+  },
+  {
+   "id": "P1",
+   "card": "Pi Zero 2 W",
+   "label": "YOLO nano",
+   "ms": 216,
+   "finds": 83.8,
+   "names": 75.2,
+   "price": 15,
+   "onboard": true
+  },
+  {
+   "id": "P2",
+   "card": "Pi Zero 2 W",
+   "label": "grid detector",
+   "ms": 12,
+   "finds": 77.5,
+   "names": 58.6,
+   "price": 15,
+   "onboard": true
+  },
+  {
+   "id": "J2",
+   "card": "Pi 5 + AI HAT+",
+   "label": "YOLO small (est.)",
+   "ms": 22,
+   "finds": 85.8,
+   "names": 78.0,
+   "price": 150,
+   "onboard": true
+  },
+  {
+   "id": "J1",
+   "card": "Jetson Orin Nano",
+   "label": "YOLO medium (est.)",
+   "ms": 15,
+   "finds": 86.9,
+   "names": 78.3,
+   "price": 250,
+   "onboard": true
+  },
+  {
+   "id": "L1",
+   "card": "Laptop GPU",
+   "label": "YOLO small, after flight",
+   "ms": 6,
+   "finds": 85.8,
+   "names": 78.0,
+   "price": 0,
+   "onboard": false
+  }
+ ],
+ "credits": [
+  "\"DJI Inspire 3\" by polyman (Sketchfab), CC-BY-4.0",
+  "\"ESP32-CAM dummy\" by YouniqueIdeaStudio (Sketchfab), CC-BY-4.0",
+  "\"Raspberry Pi Zero W v1.1\" by Vacui (Sketchfab), CC-BY-4.0 (shown for the Pi Zero 2 W, same board size)",
+  "ESP32-S3-WROOM-1 3D model by Espressif (kicad-libraries), CC-BY-SA-4.0",
+  "Beach sky, sand, rocks, driftwood: Poly Haven (CC0)",
+  "Dataset: TUN-MED-MAR-UAV-LITTER (Roboflow / Zenodo)",
+  "Sounds generated for this presentation"
+ ]
+}

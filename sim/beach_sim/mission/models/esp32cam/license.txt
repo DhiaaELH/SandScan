@@ -1,0 +1,11 @@
+Model Information:
+* title:	ESP32-CAM dummy
+* source:	https://sketchfab.com/3d-models/esp32-cam-dummy-7d7a983f89734c3dbf4bd7ceb06be00f
+* author:	YouniqueĪdeaStudio (https://sketchfab.com/sinnervoncrawsz)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "ESP32-CAM dummy" (https://sketchfab.com/3d-models/esp32-cam-dummy-7d7a983f89734c3dbf4bd7ceb06be00f) by YouniqueĪdeaStudio (https://sketchfab.com/sinnervoncrawsz) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
