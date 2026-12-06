@@ -8,30 +8,32 @@ extends Node3D
 # --auto: plays every slide by itself and saves screenshots (testing).
 
 const ASSETS_REL := "../../data/sim_assets/test"
-const ACCENT := Color("4fe3ff")
-const AMBER := Color("ffb340")
-const RED := Color("ff3048")
-const INK := Color(0.96, 0.98, 1.0)
-const DIM := Color(0.72, 0.78, 0.86)
+const ACCENT := Color("86d4c6")      # found, right material (sea glass)
+const AMBER := Color("efb24a")       # found, wrong material
+const RED := Color("ea5a4b")         # false alarm
+const PAPER := Color("f6f2e9")       # type
+const MUTED := Color(0.95, 0.92, 0.86, 0.64)
+const INK := PAPER
+const DIM := Color(0.86, 0.83, 0.77)
 const BLEND := 2.0                 # seconds of camera flight between two slides
 const DRONE_SPAN := 0.95           # metres, tip to tip with props
 const FADE_OUT := 0.45
 const LOCK_TIME := 0.35
 
 const SLIDES := [
-	{"id": "dawn", "light": "dawn", "dur": 13.0, "title": "SandScan", "line": "Every piece counts"},
-	{"id": "first", "light": "morning", "dur": 13.0, "title": "", "line": "One drone, one $15 board, the AI on board"},
-	{"id": "data", "light": "morning", "dur": 14.0, "title": "", "line": "Balanced data, tested on never-seen images"},
-	{"id": "baseline", "light": "morning", "dur": 12.0, "title": "", "line": "Baseline: YOLO11 nano, no foundation model"},
-	{"id": "teacher", "light": "late", "dur": 14.0, "title": "", "line": "The teacher trains the student"},
-	{"id": "test", "light": "noon", "dur": 13.0, "title": "", "line": "Never-seen test images"},
-	{"id": "esp32cam", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
-	{"id": "esp32s3", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
-	{"id": "pizero", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
-	{"id": "jetson", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
-	{"id": "pareto", "light": "night", "dur": 14.0, "title": "", "line": "The best trade-off: accuracy · speed · price"},
-	{"id": "mission", "light": "day", "dur": 24.0, "title": "", "line": "Simulated mission"},
-	{"id": "sunset", "light": "sunset", "dur": 14.0, "title": "Thank you", "line": "SandScan · Greenathon 1.0"},
+	{"id": "dawn", "chapter": "Prologue", "light": "dawn", "dur": 13.0, "title": "SandScan", "line": "Every piece counts"},
+	{"id": "first", "chapter": "First find", "light": "morning", "dur": 13.0, "title": "", "line": "One drone, one $15 board, the AI on board"},
+	{"id": "data", "chapter": "The data", "light": "morning", "dur": 14.0, "title": "", "line": "Balanced data, tested on never-seen images"},
+	{"id": "baseline", "chapter": "Baseline", "light": "morning", "dur": 12.0, "title": "", "line": "Baseline: YOLO11 nano, no foundation model"},
+	{"id": "teacher", "chapter": "Method", "light": "late", "dur": 14.0, "title": "", "line": "The teacher trains the student"},
+	{"id": "test", "chapter": "Evaluation", "light": "noon", "dur": 13.0, "title": "", "line": "Never-seen test images"},
+	{"id": "esp32cam", "chapter": "Hardware  1 / 4", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
+	{"id": "esp32s3", "chapter": "Hardware  2 / 4", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
+	{"id": "pizero", "chapter": "Hardware  3 / 4", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
+	{"id": "jetson", "chapter": "Hardware  4 / 4", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
+	{"id": "pareto", "chapter": "Trade-off", "light": "night", "dur": 14.0, "title": "", "line": "The best trade-off: accuracy · speed · price"},
+	{"id": "mission", "chapter": "Mission", "light": "day", "dur": 24.0, "title": "", "line": "Simulated mission"},
+	{"id": "sunset", "chapter": "Epilogue", "light": "sunset", "dur": 14.0, "title": "Thank you", "line": "SandScan · Greenathon 1.0"},
 ]
 
 var beach: Dictionary
@@ -68,6 +70,11 @@ var chart_pts: Array = []           # [{pos, d, on}]
 var hud: Control
 var font: Font
 var bold: Font
+var serif: Font
+var serif_it: Font
+var sans: Font
+var sans_med: Font
+var caps: Font
 var slide := 0
 var st := 0.0
 var cam_from := Transform3D()
@@ -146,6 +153,7 @@ func _ready() -> void:
 	_build_teacher()
 	_build_chart()
 	_build_sound()
+	_style_labels3d()
 	# shader warm-up: show every slide's look once behind the loading screen (no stutter on stage)
 	load_msg = "Warming up"
 	for i in SLIDES.size():
@@ -330,7 +338,7 @@ void fragment() {
 	tag.text = "SANDSCAN PAYLOAD"
 	tag.font_size = 32
 	tag.pixel_size = 0.00028
-	tag.modulate = ACCENT
+	tag.modulate = Color(PAPER, 0.8)
 	tag.outline_size = 0
 	tag.position = Vector3(0, 0.0035, 0.041)
 	tag.rotation_degrees = Vector3(0, 0, 0)
@@ -400,10 +408,7 @@ func _build_boards() -> void:
 	qm.size = Vector2(0.1, 0.079)
 	q.mesh = qm
 	var hm := StandardMaterial3D.new()
-	hm.albedo_color = Color(ACCENT, 0.18)
-	hm.emission_enabled = true
-	hm.emission = ACCENT
-	hm.emission_energy_multiplier = 0.6
+	hm.albedo_color = Color(0.05, 0.055, 0.06, 0.82)
 	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	hm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -411,7 +416,7 @@ func _build_boards() -> void:
 	q.rotation_degrees = Vector3(0, 0, 0)
 	jetson_card.add_child(q)
 	var l := Label3D.new()
-	l.text = "NVIDIA JETSON\nORIN NANO SUPER\n(estimate)"
+	l.text = "NVIDIA Jetson\nOrin Nano Super\n\nestimate · not emulated"
 	l.font_size = 48
 	l.pixel_size = 0.00022
 	l.modulate = INK
@@ -506,9 +511,12 @@ func _build_bars() -> void:
 		var bm := BoxMesh.new()
 		bm.size = Vector3(1.6, 1.0, 1.6)
 		mi.mesh = bm
-		var c: Color = ACCENT if d["classes"][i] != "Plastic" else AMBER
-		mi.material_override = _glow(c, 0.5)
+		var bmat := StandardMaterial3D.new()
+		bmat.albedo_color = Color("ece6da") if d["classes"][i] != "Plastic" else Color("d9a14a")
+		bmat.roughness = 0.85
+		mi.material_override = bmat
 		var h := 7.0 * float(d["train_objects"][i]) / mx
+		bm.size = Vector3(1.1, 1.0, 1.1)
 		mi.position = Vector3(2.0 + i * 4.3, 0, 23.5)
 		mi.visible = false
 		add_child(mi)
@@ -528,7 +536,7 @@ func _build_bars() -> void:
 func _build_cards() -> void:
 	# a deck of real photos of the dataset that lifts off the sand and sorts itself: train / valid / test
 	var root := ProjectSettings.globalize_path("res://").path_join("../../data/honest").simplify_path()
-	var plan := [["train", 24, Vector3(9, 0, 6)], ["valid", 6, Vector3(15, 0, 6)], ["test", 4, Vector3(21, 0, 6)]]
+	var plan := [["train", 24, Vector3(13, 0, 6)], ["valid", 6, Vector3(9.5, 0, 6)], ["test", 4, Vector3(5.5, 0, 6)]]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	for p in plan:
@@ -557,15 +565,14 @@ func _build_cards() -> void:
 				"spin": rng.randf_range(-PI, PI), "delay": rng.randf_range(0.0, 1.6) + (0.0 if p[0] == "train" else 0.6)})
 	for p in plan:
 		var l := Label3D.new()
-		var n := int(data["dataset"][p[0]])
-		l.text = "%s\n%s" % [p[0].to_upper() + ("  (never seen)" if p[0] == "test" else ""), _thousands(n)]
+		l.text = p[0].to_upper()
 		l.font_size = 64
-		l.pixel_size = 0.011
+		l.pixel_size = 0.006
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.modulate = ACCENT if p[0] == "test" else INK
+		l.modulate = PAPER
 		l.outline_size = 12
 		l.outline_modulate = Color(0, 0, 0, 0.6)
-		l.position = p[2] + Vector3(0, 2.4 if p[0] == "train" else 1.2, 0)
+		l.position = p[2] + Vector3(0, 2.2 if p[0] == "train" else 0.9, 0)
 		l.visible = false
 		add_child(l)
 		cards.append({"label": l})
@@ -598,7 +605,9 @@ func _build_test_grid() -> void:
 					for j in range(1, v.size() - 1, 2):
 						pts.append(Vector2(float(v[j]), float(v[j + 1])))
 				for j in pts.size():
-					_line_px(img, pts[j] * 384.0, pts[(j + 1) % pts.size()] * 384.0, ACCENT)
+					_line_px(img, pts[j] * 384.0, pts[(j + 1) % pts.size()] * 384.0, Color(0.05, 0.05, 0.05), 2)
+				for j in pts.size():
+					_line_px(img, pts[j] * 384.0, pts[(j + 1) % pts.size()] * 384.0, PAPER, 1)
 		img.generate_mipmaps()
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
@@ -618,12 +627,12 @@ func _build_test_grid() -> void:
 		tiles.append({"mi": mi, "end": end, "delay": 0.6 + Vector2(col - 3.5, row - 2.0).length() * 0.22})
 
 
-func _line_px(img: Image, a: Vector2, b: Vector2, c: Color) -> void:
+func _line_px(img: Image, a: Vector2, b: Vector2, c: Color, rad: int) -> void:
 	var n := int(maxf(absf(b.x - a.x), absf(b.y - a.y))) + 1
 	for i in n + 1:
 		var q := a.lerp(b, float(i) / n)
-		for dx in [-2, -1, 0, 1, 2]:
-			for dy in [-2, -1, 0, 1, 2]:
+		for dx in range(-rad, rad + 1):
+			for dy in range(-rad, rad + 1):
 				var x: int = int(q.x) + dx
 				var y: int = int(q.y) + dy
 				if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
@@ -658,7 +667,7 @@ void fragment() {
 	vec2 g = fract(UV * vec2(20.0, 10.0));
 	float grid = 1.0 - smoothstep(0.0, 0.06, min(min(g.x, 1.0 - g.x), min(g.y, 1.0 - g.y)));
 	float scan = 0.5 + 0.5 * sin(UV.y * 40.0 - TIME * 3.0);
-	ALBEDO = vec3(0.31, 0.89, 1.0) * (fr * 1.3 + grid * 0.5 + scan * 0.06) * fade;
+	ALBEDO = vec3(0.97, 0.94, 0.88) * (fr * 0.75 + grid * 0.32 + scan * 0.03) * fade;
 }
 """
 	teacher_mat.shader = sh
@@ -678,7 +687,7 @@ void fragment() {
 	mm.mesh = s
 	mm.instance_count = 160
 	flow.multimesh = mm
-	flow.material_override = _glow(ACCENT, 3.0)
+	flow.material_override = _glow(PAPER, 1.1)
 	flow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	flow.visible = false
 	add_child(flow)
@@ -734,14 +743,14 @@ func _build_chart() -> void:
 		var txt: String
 		var size := 44
 		if a["front"]:
-			c = ACCENT
+			c = PAPER
 			txt = "%s  %s\n%s · %.1f %%" % [d["id"], d["card"], d["label"], float(d["names"])]
 			size = 56
 		elif a["budget"]:
 			c = Color(0.62, 0.68, 0.76)
 			txt = d["id"]
 		elif d["onboard"]:
-			c = Color(0.62, 0.5, 0.95)
+			c = Color("b8a9d8")
 			txt = "%s  %s · %.1f %% (est., $%d)" % [d["id"], d["card"], float(d["names"]), int(d["price"])]
 		else:
 			c = Color(0.42, 0.45, 0.5)
@@ -752,7 +761,7 @@ func _build_chart() -> void:
 		sm.radius = r
 		sm.height = r * 2.0
 		mi.mesh = sm
-		mi.material_override = _glow(c, 2.6 if a["front"] else 0.7)
+		mi.material_override = _glow(c, 1.6 if a["front"] else 0.5)
 		mi.position = a["pos"]
 		chart.add_child(mi)
 		var l := Label3D.new()
@@ -776,9 +785,9 @@ func _build_chart() -> void:
 		var p1: Vector3 = front[k + 1]["pos"]
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(0.08, 0.08, p0.distance_to(p1))
+		bm.size = Vector3(0.04, 0.04, p0.distance_to(p1))
 		mi.mesh = bm
-		mi.material_override = _glow(ACCENT, 2.0)
+		mi.material_override = _glow(PAPER, 1.0)
 		var up := Vector3.UP if absf((p1 - p0).normalized().y) < 0.99 else Vector3.RIGHT
 		mi.transform = Transform3D(Basis.looking_at(p1 - p0, up), (p0 + p1) / 2.0)
 		chart.add_child(mi)
@@ -1072,8 +1081,8 @@ func _update(delta: float) -> void:
 		"data":
 			drone.position = Vector3(15, 7.5, 2.0)
 			_animate_data()
-			var eye := Vector3(15 + 4.0 * sin(st * 0.08), 12.0, -9.0)
-			target = _look(eye, Vector3(15, 1.5, 12))
+			var eye := Vector3(9.0 + 3.0 * sin(st * 0.08), 12.0, -9.0)
+			target = _look(eye, Vector3(9.0, 1.5, 12))
 		"teacher":
 			drone.position = Vector3(15 + 1.5 * sin(st * 0.4), 6.0, 12.0)
 			_animate_teacher()
@@ -1090,12 +1099,12 @@ func _update(delta: float) -> void:
 			drone.position = Vector3(30, 3, 30)
 			var ang := -0.22 + st * 0.02
 			var c := chart.global_position
-			var eye := c + Vector3(sin(ang) * 31.0, 1.0, cos(ang) * 31.0)
-			target = _look(eye, c + Vector3(0, -0.5, 0))
+			var eye := c + Vector3(-7.0, 0.0, 0.0) + Vector3(sin(ang) * 37.0, 1.0, cos(ang) * 37.0)
+			target = _look(eye, c + Vector3(-7.5, -1.2, 0))
 			if st > 2.0 and locks.size() == 0:
-				_lock("Cyan: nothing under $20 is both faster and better", "Raspberry Pi Zero 2 W", Vector2(0.66, 0.15))
+				_lock("Bright: nothing under $20 is faster and better", "Raspberry Pi Zero 2 W", Vector2(0.05, 0.17), true)
 			if st > 3.5 and locks.size() == 1:
-				_lock("Violet: above budget (published speeds, estimates)", "Jetson · Pi 5 + AI HAT+", Vector2(0.66, 0.245))
+				_lock("Lavender: above budget, published speeds", "Jetson · Pi 5 + AI HAT+", Vector2(0.05, 0.28), true)
 		"sunset":
 			_drive_replay()
 			var k := smoothstep(0.0, 1.0, clampf(st / 14.0, 0.0, 1.0))
@@ -1170,13 +1179,18 @@ func _animate_data() -> void:
 		p.y += sin(PI * k) * 4.0
 		mi.position = p
 		mi.rotation = Vector3(sin(PI * k) * 0.6, float(c["spin"]) * (1.0 - k), 0)
+	var ds: Dictionary = data["dataset"]
 	if st > 3.0 and locks.size() == 0:
-		_lock("Plastic is 9.5 × more common than Wood", "", Vector2(0.67, 0.2))
-	if st > 7.5 and locks.size() == 1:
-		_lock("Honest split: whole filming spots apart, %d leaks" % int(data["dataset"]["leaks"]), "", Vector2(0.67, 0.29))
+		var tobj: Array = ds["train_objects"]
+		_lock("Imbalance, training set", "Plastic %.1f× Wood" % (float(tobj[5]) / float(tobj[6])), Vector2(0.7, 0.17), false,
+			"balanced with copy-paste of rare classes")
+	if st > 7.0 and locks.size() == 1:
+		_lock("Train · valid · test", "%s · %s · %s" % [_thousands(int(ds["train"])), _thousands(int(ds["valid"])), _thousands(int(ds["test"]))],
+			Vector2(0.7, 0.3), false, "whole filming spots kept apart · %d leaks" % int(ds["leaks"]))
 	if st > 9.5 and locks.size() == 2:
-		var lk: Dictionary = data["dataset"]["leak_box_map50"]
-		_lock("Leakage effect: %.1f → %.1f box mAP50" % [lk["official"], lk["honest"]], "", Vector2(0.67, 0.38))
+		var lk: Dictionary = ds["leak_box_map50"]
+		_lock("Box mAP50, leaky split vs honest split", "%.1f → %.1f" % [lk["official"], lk["honest"]], Vector2(0.7, 0.43), false,
+			"the official split flatters every model")
 
 
 func _animate_teacher() -> void:
@@ -1196,7 +1210,8 @@ func _animate_teacher() -> void:
 	var lines: Array = data["contributions"]
 	for k in lines.size():
 		if st > 2.5 + k * 2.2 and locks.size() == k:
-			_lock(lines[k]["what"], lines[k]["result"], Vector2(0.05, 0.16 + k * 0.105), true)
+			var short := ["Teacher → student", "Copy-paste balancing", "Two-step on the chip", "Zero-shot, for comparison"]
+			_lock(short[k], lines[k]["result"], Vector2(0.05, 0.16 + k * 0.125), true, lines[k]["what"])
 
 
 func _board_slide(delta: float) -> Transform3D:
@@ -1213,7 +1228,7 @@ func _board_slide(delta: float) -> Transform3D:
 		var dolly := lerpf(1.3, 0.2, smoothstep(0.0, 1.0, clampf((st - 0.3) / 3.6, 0.0, 1.0)))
 		var eye := p + Vector3(0.7, -0.32, 0.62).normalized() * dolly
 		if st > 1.4 and locks.size() == 0:
-			_lock(c["name"], c["price"], Vector2(0.05, 0.17), true)
+			_lock("Board · " + str(c["price"]), c["name"], Vector2(0.05, 0.17), true)
 		if st > 2.2 and locks.size() == 1:
 			_lock("How it works", c["how"], Vector2(0.05, 0.26), true)
 		return _look(eye, p + Vector3(0, 0.0, 0))
@@ -1331,7 +1346,10 @@ func _draw_lines() -> void:
 		if not started:
 			im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 			started = true
-		_ribbon(pts, w, Color(ACCENT.r * 1.6, ACCENT.g * 1.6, ACCENT.b * 1.6, a), true)
+		_ribbon(pts, w * 2.4, Color(0, 0, 0, 0.28 * a), true)
+		for q in pts.size():
+			pts[q].y += 0.004
+		_ribbon(pts, w * 0.9, Color(PAPER.r * 1.15, PAPER.g * 1.15, PAPER.b * 1.15, a), true)
 	if started:
 		im.surface_end()
 
@@ -1367,6 +1385,8 @@ func _ribbon(pts: PackedVector3Array, w: float, c: Color, closed: bool) -> void:
 
 
 # ======================================================================================== HUD (2D overlay)
+# Film-title typography: Instrument Serif for headlines and figures, Instrument Sans for labels and text.
+# Text sits on the picture over soft shade; hairlines, no boxes.
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -1375,23 +1395,51 @@ func _build_hud() -> void:
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.draw.connect(_draw_hud)
 	layer.add_child(hud)
-	font = _sysfont(500)
-	bold = _sysfont(700)
+	var dir := "res://mission/fonts/"
+	serif = _font_file(dir + "InstrumentSerif-Regular.ttf", "Georgia")
+	serif_it = _font_file(dir + "InstrumentSerif-Italic.ttf", "Georgia")
+	var sv := _font_file(dir + "InstrumentSans-Variable.ttf", "Segoe UI")
+	sans = _weight(sv, 430, 0)
+	sans_med = _weight(sv, 540, 0)
+	caps = _weight(sv, 620, 2)
+	font = sans
+	bold = sans_med
 
 
-func _sysfont(weight: int) -> SystemFont:
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray(["Segoe UI", "Inter", "Helvetica Neue", "Arial"])
-	f.font_weight = weight
-	f.antialiasing = TextServer.FONT_ANTIALIASING_LCD
-	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
-	return f
+func _font_file(path: String, fallback: String) -> Font:
+	var f := FontFile.new()
+	if FileAccess.file_exists(path) and f.load_dynamic_font(path) == OK:
+		f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		f.hinting = TextServer.HINTING_LIGHT
+		f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+		return f
+	var s := SystemFont.new()
+	s.font_names = PackedStringArray([fallback])
+	return s
 
 
-func _lock(title: String, value: String, at: Vector2, left := false) -> void:
+func _weight(base: Font, w: int, tracking: int) -> FontVariation:
+	var v := FontVariation.new()
+	v.base_font = base
+	v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): w}
+	v.spacing_glyph = tracking
+	return v
+
+
+func _style_labels3d() -> void:
+	for n in find_children("*", "Label3D", true, false):
+		var l := n as Label3D
+		if l.font == null:
+			l.font = sans_med
+		l.outline_size = mini(l.outline_size, 6)
+		l.outline_modulate = Color(0, 0, 0, 0.35)
+
+
+func _lock(title: String, value: String, at: Vector2, left := false, note := "") -> void:
 	title = title.replace("->", "→")
-	value = value.replace("->", "→")
-	locks.append({"title": title, "value": value, "at": at, "born": st, "left": left})
+	value = value.replace("->", "→").replace("m2", "m²")
+	note = note.replace("->", "→")
+	locks.append({"title": title, "value": value, "at": at, "born": st, "left": left, "note": note})
 
 
 func _thousands(n: int) -> String:
@@ -1403,85 +1451,108 @@ func _thousands(n: int) -> String:
 	return s + out
 
 
+func _text(f: Font, pos: Vector2, s: String, size: float, col: Color, w := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT, halo := 0.14) -> void:
+	var fs := maxi(8, int(size))
+	hud.draw_string_outline(f, pos, s, align, w, fs, maxi(2, int(size * (0.14 if halo < 0.3 else 0.4))), Color(0, 0, 0, halo * col.a))
+	hud.draw_string(f, pos, s, align, w, fs, col)
+
+
+func _shade(r: Rect2, a0: float, a1: float, horizontal: bool) -> void:
+	# soft black gradient behind text: a0 at the left / bottom edge, a1 at the right / top edge
+	var c0 := Color(0, 0, 0, a0)
+	var c1 := Color(0, 0, 0, a1)
+	var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	var cols := PackedColorArray([c0, c1, c1, c0]) if horizontal else PackedColorArray([c1, c1, c0, c0])
+	hud.draw_polygon(pts, cols)
+
+
+func _ease(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return 1.0 - pow(1.0 - x, 3.0)
+
+
 func _draw_hud() -> void:
 	var sz := hud.size
 	var u := sz.y / 1080.0
 	if loading:
-		hud.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.02, 0.03, 0.05))
-		hud.draw_string(bold, Vector2(sz.x * 0.5 - 160 * u, sz.y * 0.5), "SandScan", HORIZONTAL_ALIGNMENT_CENTER, 320 * u, int(64 * u), INK)
+		hud.draw_rect(Rect2(Vector2.ZERO, sz), Color("0d0e10"))
+		_text(serif, Vector2(0, sz.y * 0.5), "SandScan", 112 * u, PAPER, sz.x, HORIZONTAL_ALIGNMENT_CENTER)
 		var dots := ".".repeat(int(Time.get_ticks_msec() / 400) % 4)
-		hud.draw_string(font, Vector2(sz.x * 0.5 - 200 * u, sz.y * 0.5 + 50 * u), load_msg + dots, HORIZONTAL_ALIGNMENT_CENTER, 400 * u, int(22 * u), DIM)
+		_text(caps, Vector2(0, sz.y * 0.5 + 54 * u), (load_msg + dots).to_upper(), 13 * u, MUTED, sz.x, HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var s: Dictionary = SLIDES[slide]
-	# letterbox (2.39:1 bars)
+	var id: String = s["id"]
 	var bar := (sz.y - sz.x / 2.39) * 0.5 * letterbox
+	# shade where text will sit
+	var has_left := false
+	var has_right := false
+	for L in locks:
+		if L["at"].x < 0.5:
+			has_left = true
+		else:
+			has_right = true
+	_shade(Rect2(0, sz.y * 0.58, sz.x, sz.y * 0.42), 0.5, 0.0, false)
+	if has_left:
+		_shade(Rect2(0, 0, sz.x * 0.5, sz.y), 0.42, 0.0, true)
+	if has_right or id in ["mission", "sunset"]:
+		_shade(Rect2(sz.x * 0.5, 0, sz.x * 0.5, sz.y), 0.0, 0.42, true)
+	# chips first, so the type sits above them
+	if not replay.is_empty() and id in ["first", "baseline", "esp32cam", "esp32s3", "pizero", "jetson", "mission"]:
+		_draw_det_chips(u)
 	if bar > 0.5:
 		hud.draw_rect(Rect2(0, 0, sz.x, bar), Color.BLACK)
 		hud.draw_rect(Rect2(0, sz.y - bar, sz.x, bar), Color.BLACK)
-	var base_y := sz.y - maxf(bar, 0.0) - 46 * u
-	# title + one line
-	var fade := clampf((st - 0.6) / 0.8, 0.0, 1.0)
-	var slide_in := (1.0 - fade) * 24 * u
+	# title block, bottom left: chapter mark, then the headline
+	var x0 := 84 * u
+	var base := sz.y - bar - 66 * u
+	var k := _ease((st - 0.5) / 0.9)
+	var rise := (1.0 - k) * 14 * u
+	var chap := "%02d   %s" % [slide + 1, str(s["chapter"]).to_upper()]
 	if s["title"] != "":
-		hud.draw_string(bold, Vector2(70 * u, base_y - 62 * u + slide_in), s["title"], HORIZONTAL_ALIGNMENT_LEFT, -1, int(84 * u), Color(INK, fade))
-	if s["line"] != "":
-		var lf := clampf((st - 1.0) / 0.8, 0.0, 1.0)
-		hud.draw_rect(Rect2(70 * u, base_y - 30 * u, 4 * u, 34 * u), Color(ACCENT, lf))
-		hud.draw_string(font, Vector2(88 * u, base_y), s["line"], HORIZONTAL_ALIGNMENT_LEFT, -1, int(30 * u), Color(INK, lf))
-	# lock-on widgets: a bracket snaps around the text, then it settles
+		_text(serif, Vector2(x0 - 6 * u, base - 62 * u + rise), s["title"], 132 * u, Color(PAPER, k))
+		_text(serif_it, Vector2(x0, base + 6 * u + rise), s["line"], 34 * u, Color(PAPER, _ease((st - 1.1) / 0.9)))
+		_text(caps, Vector2(x0, base - 196 * u + rise), chap, 13 * u, Color(MUTED, k * MUTED.a))
+	else:
+		_text(caps, Vector2(x0, base - 70 * u + rise), chap, 13 * u, Color(MUTED, k * MUTED.a))
+		_text(serif, Vector2(x0 - 2 * u, base + rise), s["line"], 58 * u, Color(PAPER, k))
 	for L in locks:
 		_draw_lock(L, sz, u)
-	# chips on the newest outlines (class + score), like the drone's own view
-	if not replay.is_empty() and SLIDES[slide]["id"] in ["first", "baseline", "esp32cam", "esp32s3", "pizero", "jetson", "mission"]:
-		_draw_det_chips(u)
-	if SLIDES[slide]["id"] == "mission":
-		_draw_mission_panel(sz, u)
-	if SLIDES[slide]["id"] == "test":
+	if id == "mission":
+		_draw_mission_panel(sz, u, bar)
+	if id == "test":
 		_draw_test_panel(sz, u)
-	if SLIDES[slide]["id"] == "sunset":
-		_draw_credits(sz, u)
-	# slide counter, tiny
-	var txt := "%d / %d" % [slide + 1, SLIDES.size()]
-	hud.draw_string(font, Vector2(sz.x - 110 * u, sz.y - maxf(bar, 0.0) - 18 * u), txt, HORIZONTAL_ALIGNMENT_RIGHT, 90 * u, int(14 * u), Color(DIM, 0.6))
+	if id == "sunset":
+		_draw_credits(sz, u, bar)
+	_text(caps, Vector2(sz.x - 220 * u, sz.y - bar - 30 * u), "%02d / %02d" % [slide + 1, SLIDES.size()], 11 * u, Color(MUTED, 0.5), 140 * u, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_lock(L: Dictionary, sz: Vector2, u: float) -> void:
 	var age := st - float(L["born"])
 	if age < 0.0:
 		return
-	var a := clampf(age / 0.25, 0.0, 1.0)
-	var lk := pow(1.0 - clampf(age / LOCK_TIME, 0.0, 1.0), 3.0)
+	var a := _ease(age / 0.7)
+	var rise := (1.0 - a) * 12 * u
+	var p := Vector2(L["at"].x * sz.x, L["at"].y * sz.y)
 	var title: String = L["title"]
 	var value: String = L["value"]
-	var fs_t := int(19 * u)
-	var fs_v := int(30 * u)
-	var w := maxf(font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_t).x,
-		bold.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_v).x) + 36 * u
-	w = minf(w, sz.x * 0.6)
-	var h := (64.0 if value != "" else 40.0) * u
-	var p := Vector2(L["at"].x * sz.x, L["at"].y * sz.y)
-	var r := Rect2(p, Vector2(w, h))
-	hud.draw_rect(r, Color(0.03, 0.05, 0.08, 0.62 * a))
-	var grow := 1.0 + 0.5 * lk
-	var c := r.get_center()
-	var rr := Rect2(c - r.size * 0.5 * grow, r.size * grow)
-	var arm := 14 * u
-	var col := Color(ACCENT, a)
-	for corner in [[rr.position, Vector2(1, 1)], [Vector2(rr.end.x, rr.position.y), Vector2(-1, 1)],
-			[Vector2(rr.position.x, rr.end.y), Vector2(1, -1)], [rr.end, Vector2(-1, -1)]]:
-		var q: Vector2 = corner[0]
-		var dv: Vector2 = corner[1]
-		hud.draw_line(q, q + Vector2(arm * dv.x, 0), col, 2.5 * u)
-		hud.draw_line(q, q + Vector2(0, arm * dv.y), col, 2.5 * u)
-	hud.draw_string(font, p + Vector2(18 * u, 26 * u), title, HORIZONTAL_ALIGNMENT_LEFT, w - 30 * u, fs_t, Color(DIM if value != "" else INK, a))
-	if value != "":
-		hud.draw_string(bold, p + Vector2(18 * u, 56 * u), value, HORIZONTAL_ALIGNMENT_LEFT, w - 30 * u, fs_v, Color(INK, a))
+	var rule_w := 32 * u * _ease(age / 0.45)
+	hud.draw_line(p, p + Vector2(rule_w, 0), Color(PAPER, 0.55 * a), maxf(1.0, u))
+	var w := sz.x * (0.42 if L["at"].x < 0.5 else 0.3)
+	if value == "":
+		_text(sans, p + Vector2(0, 32 * u + rise), title, 23 * u, Color(PAPER, a), w)
+		return
+	_text(caps, p + Vector2(0, 24 * u + rise), title.to_upper(), 12 * u, Color(MUTED, a * MUTED.a), w)
+	_text(serif, p + Vector2(-2 * u, 66 * u + rise), value, 42 * u, Color(PAPER, a), w)
+	if L.get("note", "") != "":
+		_text(sans, p + Vector2(0, 90 * u + rise), L["note"], 15 * u, Color(PAPER, 0.8 * a), w, HORIZONTAL_ALIGNMENT_LEFT, 0.4)
 
 
 func _draw_det_chips(u: float) -> void:
+	# the model's answer next to its newest outlines: a hairline leader and small caps, no badge
 	var r: Dictionary = replay["rec"]
 	var t := _rt()
 	var n := 0
+	var bar := (hud.size.y - hud.size.x / 2.39) * 0.5 * letterbox
 	for i in range(r["dets"].size() - 1, -1, -1):
 		var d: Dictionary = r["dets"][i]
 		var t0 := float(d["t"])
@@ -1493,18 +1564,23 @@ func _draw_det_chips(u: float) -> void:
 		if cam.is_position_behind(g):
 			continue
 		var sp := cam.unproject_position(g)
-		var bar := (hud.size.y - hud.size.x / 2.39) * 0.5 * letterbox
-		if sp.y < bar + 70 * u or sp.y > hud.size.y - bar - 90 * u or sp.x < 0 or sp.x > hud.size.x - 200 * u:
+		if sp.y < bar + 70 * u or sp.y > hud.size.y - bar - 150 * u or sp.x < 0 or sp.x > hud.size.x - 220 * u:
 			continue
-		var txt := "%s %d%%" % [str(d["name"]).to_upper(), int(round(float(d["score"]) * 100.0))] if float(d["score"]) >= 0.0 else str(d["name"]).to_upper()
-		var fs := int(17 * u)
-		var tw := bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var a := clampf((t - t0) / (0.3 * maxf(1.0, float(replay["speed"]))), 0.0, 1.0)
-		var top := sp + Vector2(18 * u, -58 * u)
-		hud.draw_line(sp, top + Vector2(0, 30 * u), Color(ACCENT, a), 1.5 * u)
-		hud.draw_rect(Rect2(top, Vector2(tw + 24 * u, 30 * u)), Color(0.02, 0.05, 0.08, 0.75 * a))
-		hud.draw_rect(Rect2(top, Vector2(4 * u, 30 * u)), Color(ACCENT, a))
-		hud.draw_string(bold, top + Vector2(14 * u, 21 * u), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(INK, a))
+		var a := _ease((t - t0) / (0.4 * maxf(1.0, float(replay["speed"]))))
+		var elbow := sp + Vector2(30 * u, -40 * u)
+		var c := Color(PAPER, 0.95 * a)
+		var sh := Color(0, 0, 0, 0.35 * a)
+		hud.draw_line(sp, elbow, sh, maxf(2.0, 3.4 * u), true)
+		hud.draw_line(elbow, elbow + Vector2(16 * u * a, 0), sh, maxf(2.0, 3.4 * u), true)
+		hud.draw_line(sp, elbow, c, maxf(1.0, 1.3 * u), true)
+		hud.draw_line(elbow, elbow + Vector2(16 * u * a, 0), c, maxf(1.0, 1.3 * u), true)
+		hud.draw_circle(sp, 3.6 * u, sh)
+		hud.draw_circle(sp, 2.6 * u, c)
+		var name := str(d["name"]).to_upper()
+		_text(caps, elbow + Vector2(22 * u, 5 * u), name, 13 * u, c, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 0.6)
+		if float(d["score"]) >= 0.0:
+			var nw := caps.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * u)).x
+			_text(sans_med, elbow + Vector2(30 * u + nw, 5 * u), "%d%%" % int(round(float(d["score"]) * 100.0)), 13 * u, Color(PAPER, 0.8 * a), -1.0, HORIZONTAL_ALIGNMENT_LEFT, 0.6)
 		n += 1
 
 
@@ -1523,41 +1599,44 @@ func _counts_at(r: Dictionary, t: float) -> Array:
 	return [found, right, fa]
 
 
-func _draw_mission_panel(sz: Vector2, u: float) -> void:
+func _draw_mission_panel(sz: Vector2, u: float, bar: float) -> void:
 	if replay.is_empty():
 		return
 	var r: Dictionary = replay["rec"]
 	var t := _rt()
 	var c := _counts_at(r, t)
-	var x := sz.x - 430 * u
-	var y := 70 * u
-	hud.draw_rect(Rect2(x, y, 360 * u, 236 * u), Color(0.03, 0.05, 0.08, 0.7))
-	hud.draw_rect(Rect2(x, y, 4 * u, 236 * u), ACCENT)
-	hud.draw_string(bold, Vector2(x + 22 * u, y + 38 * u), "MISSION · %s" % data["cards"]["pizero"]["name"].to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 330 * u, int(17 * u), ACCENT)
+	var w := 340 * u
+	var x := sz.x - w - 84 * u
+	var y := bar + 70 * u
+	_text(caps, Vector2(x, y), "MISSION   %s" % str(data["cards"]["pizero"]["name"]).to_upper(), 12 * u, Color(MUTED, MUTED.a))
+	y += 18 * u
 	var rows := [["Litter on the beach", str(int(r["counts"]["total"]))], ["Found", str(c[0])], ["Right material", str(c[1])],
 		["False alarms", str(c[2])], ["Flight time", "%d:%02d" % [int(t) / 60, int(t) % 60]]]
-	for k in rows.size():
-		hud.draw_string(font, Vector2(x + 22 * u, y + (76 + k * 34) * u), rows[k][0], HORIZONTAL_ALIGNMENT_LEFT, 220 * u, int(19 * u), DIM)
-		hud.draw_string(bold, Vector2(x + 240 * u, y + (76 + k * 34) * u), rows[k][1], HORIZONTAL_ALIGNMENT_RIGHT, 100 * u, int(22 * u), INK)
-	# minimap
-	var mw := 360 * u
-	var mh := mw * float(beach["depth_m"]) / float(beach["width_m"])
-	var my := y + 250 * u
-	hud.draw_rect(Rect2(x, my, mw, mh), Color(0.76, 0.66, 0.5, 0.75))
+	for row in rows:
+		hud.draw_line(Vector2(x, y), Vector2(x + w, y), Color(PAPER, 0.22), maxf(1.0, u))
+		_text(sans, Vector2(x, y + 33 * u), row[0], 17 * u, Color(PAPER, 0.78))
+		_text(serif, Vector2(x, y + 36 * u), row[1], 34 * u, PAPER, w, HORIZONTAL_ALIGNMENT_RIGHT)
+		y += 50 * u
+	hud.draw_line(Vector2(x, y), Vector2(x + w, y), Color(PAPER, 0.22), maxf(1.0, u))
+	# minimap: where the litter is, what was found
+	var mh := w * float(beach["depth_m"]) / float(beach["width_m"])
+	var my := y + 24 * u
+	hud.draw_rect(Rect2(x, my, w, mh), Color(0, 0, 0, 0.22))
+	hud.draw_rect(Rect2(x, my, w, mh), Color(PAPER, 0.35), false, maxf(1.0, u))
 	var finds := {}
 	for f in r["finds"]:
 		if float(f["t"]) <= t:
 			finds[int(f["i"])] = true
 	for i in r["layout"].size():
 		var it: Dictionary = r["layout"][i]
-		var pnt := Vector2(x + it["x"] / float(beach["width_m"]) * mw, my + it["z"] / float(beach["depth_m"]) * mh)
-		var col := Color(0.25, 0.25, 0.28, 0.7)
+		var pnt := Vector2(x + it["x"] / float(beach["width_m"]) * w, my + it["z"] / float(beach["depth_m"]) * mh)
 		if finds.has(i):
-			col = ACCENT if r["final_correct"][i] else AMBER
-		hud.draw_circle(pnt, 3.2 * u, col)
+			hud.draw_circle(pnt, 2.8 * u, ACCENT if r["final_correct"][i] else AMBER)
+		else:
+			hud.draw_circle(pnt, 1.8 * u, Color(PAPER, 0.45))
 	var dp := drone.global_position
-	hud.draw_circle(Vector2(x + dp.x / float(beach["width_m"]) * mw, my + dp.z / float(beach["depth_m"]) * mh), 6 * u, Color.WHITE)
-	hud.draw_string(font, Vector2(x, my + mh + 22 * u), "replay of a recorded flight · x%d" % int(replay["speed"]), HORIZONTAL_ALIGNMENT_LEFT, mw, int(14 * u), Color(DIM, 0.8))
+	hud.draw_arc(Vector2(x + dp.x / float(beach["width_m"]) * w, my + dp.z / float(beach["depth_m"]) * mh), 6 * u, 0, TAU, 24, PAPER, maxf(1.0, 1.5 * u), true)
+	_text(serif_it, Vector2(x, my + mh + 30 * u), "Replay of a recorded flight, ×%d" % int(replay["speed"]), 19 * u, Color(PAPER, 0.9), -1.0, HORIZONTAL_ALIGNMENT_LEFT, 0.5)
 
 
 func _draw_test_panel(sz: Vector2, u: float) -> void:
@@ -1571,15 +1650,20 @@ func _draw_test_panel(sz: Vector2, u: float) -> void:
 	if st > 5.4 and locks.size() == 3:
 		_lock("Mask mAP50-95 (validation)", "%.1f %%" % float(t["val_mask_map50_95"]), Vector2(0.05, 0.47), true)
 	if st > 6.6 and locks.size() == 4:
-		_lock("Finds / names · false alarms per 100 m²", "%.1f / %.1f · %.1f" % [t["finds"], t["names"], t["fa"]], Vector2(0.05, 0.57), true)
+		_lock("Finds · names · false alarms per 100 m²", "%.1f  ·  %.1f  ·  %.1f" % [t["finds"], t["names"], t["fa"]], Vector2(0.05, 0.57), true)
 
 
-func _draw_credits(sz: Vector2, u: float) -> void:
-	var a := clampf((st - 3.0) / 1.2, 0.0, 1.0)
-	var y := sz.y * 0.16
+func _draw_credits(sz: Vector2, u: float, bar: float) -> void:
+	var a := _ease((st - 3.0) / 1.4)
+	var x := sz.x - 640 * u
+	var y := bar + 70 * u
+	_text(caps, Vector2(x, y), "CREDITS", 12 * u, Color(MUTED, a * MUTED.a))
+	hud.draw_line(Vector2(x, y + 14 * u), Vector2(x + 32 * u * a, y + 14 * u), Color(PAPER, 0.55 * a), maxf(1.0, u))
+	y += 46 * u
 	for line in data["credits"]:
-		hud.draw_string(font, Vector2(sz.x - 800 * u, y), line, HORIZONTAL_ALIGNMENT_LEFT, 760 * u, int(17 * u), Color(INK, a * 0.85))
-		y += 27 * u
+		_text(sans, Vector2(x, y), line, 15 * u, Color(PAPER, 0.82 * a), 620 * u)
+		y += 25 * u
+	_text(caps, Vector2(x, y + 10 * u), "TYPE   INSTRUMENT SERIF · INSTRUMENT SANS (OFL)", 11 * u, Color(MUTED, a * MUTED.a))
 
 
 # ======================================================================================== auto test
