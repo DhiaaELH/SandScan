@@ -300,5 +300,270 @@
   "Beach sky, sand, rocks, driftwood: Poly Haven (CC0)",
   "Dataset: TUN-MED-MAR-UAV-LITTER (Roboflow / Zenodo)",
   "Sounds generated for this presentation"
- ]
+ ],
+ "bench_acc": {
+  "source": "runs/test_bench/results.md (honest test split), runs/benchmark/upper_tiers.md, TECHNICAL §7 zero_shot.json",
+  "note": "368 never-seen test images, 607 pieces. Chip rows: the int8 maths the chip computes. * Above $20: the model's accuracy is measured, the board is not emulated.",
+  "rows": [
+   {
+    "board": "ESP32-CAM",
+    "method": "small detector",
+    "finds": 72.3,
+    "names": 40.6,
+    "fa": 28.5
+   },
+   {
+    "board": "",
+    "method": "two-step on the chip",
+    "finds": 74.0,
+    "names": 55.3,
+    "fa": 12.9
+   },
+   {
+    "board": "",
+    "method": "finds; laptop names",
+    "finds": 75.5,
+    "names": 66.8,
+    "fa": 9.7,
+    "helper": true
+   },
+   {
+    "board": "ESP32-S3",
+    "method": "medium detector",
+    "finds": 75.0,
+    "names": 54.5,
+    "fa": 16.8
+   },
+   {
+    "board": "",
+    "method": "large detector",
+    "finds": 77.5,
+    "names": 58.6,
+    "fa": 17.5
+   },
+   {
+    "board": "",
+    "method": "two-step on the chip",
+    "finds": 72.7,
+    "names": 56.5,
+    "fa": 9.1
+   },
+   {
+    "board": "",
+    "method": "finds; laptop names",
+    "finds": 76.2,
+    "names": 66.5,
+    "fa": 11.6,
+    "helper": true
+   },
+   {
+    "board": "Pi Zero 2 W",
+    "method": "grid detector",
+    "finds": 77.5,
+    "names": 58.6,
+    "fa": 17.5
+   },
+   {
+    "board": "",
+    "method": "YOLO26 nano, outlines",
+    "finds": 83.8,
+    "names": 75.2,
+    "fa": 8.4,
+    "hl": true
+   },
+   {
+    "board": "Pi 5 + AI HAT+",
+    "method": "YOLO26 small, outlines *",
+    "finds": 85.8,
+    "names": 78.0,
+    "fa": 3.9,
+    "est": true
+   },
+   {
+    "board": "Jetson Orin Nano",
+    "method": "YOLO26 medium, outlines *",
+    "finds": 86.9,
+    "names": 78.3,
+    "fa": 2.6,
+    "est": true
+   },
+   {
+    "board": "Baseline",
+    "method": "YOLO11 nano, no foundation model",
+    "finds": 85.3,
+    "names": 75.6,
+    "fa": 3.9,
+    "ref": true
+   },
+   {
+    "board": "Zero-shot",
+    "method": "YOLOE-26l, no training",
+    "finds": 53.4,
+    "names": 31.1,
+    "fa": -1,
+    "ref": true
+   }
+  ]
+ },
+ "bench_cost": {
+  "source": "runs/test_bench/results.md, runs/benchmark/boards.md + boards.json, runs/benchmark/upper_tiers.md",
+  "note": "Memory: measured in Espressif's QEMU emulator. Time and energy: estimated from published calibrations (±50 % above $20). Level: the challenge's FPS grid for the board's category.",
+  "rows": [
+   {
+    "board": "ESP32-CAM",
+    "method": "small detector",
+    "ms": 373,
+    "cat": "Microcontroller",
+    "mem": "94.6 KB",
+    "energy": "66.6"
+   },
+   {
+    "board": "",
+    "method": "two-step on the chip",
+    "ms": 825,
+    "cat": "Microcontroller",
+    "mem": "95.4 KB",
+    "energy": "66.6 + close-ups"
+   },
+   {
+    "board": "ESP32-S3",
+    "method": "medium detector",
+    "ms": 184,
+    "cat": "Microcontroller",
+    "mem": "182.6 KB",
+    "energy": "28.1"
+   },
+   {
+    "board": "",
+    "method": "large detector",
+    "ms": 979,
+    "cat": "Microcontroller",
+    "mem": "296.6 KB PSRAM",
+    "energy": "149.9"
+   },
+   {
+    "board": "",
+    "method": "two-step on the chip",
+    "ms": 238,
+    "cat": "Microcontroller",
+    "mem": "182.6 KB",
+    "energy": "28.1 + close-ups"
+   },
+   {
+    "board": "Pi Zero 2 W",
+    "method": "grid detector",
+    "ms": 12,
+    "cat": "Single-board computer",
+    "mem": "-",
+    "energy": "12.5"
+   },
+   {
+    "board": "",
+    "method": "YOLO26 nano, outlines",
+    "ms": 216,
+    "cat": "Single-board computer",
+    "mem": "-",
+    "energy": "219.9",
+    "hl": true
+   },
+   {
+    "board": "Pi 5 + AI HAT+",
+    "method": "YOLO26 small, outlines",
+    "ms": 22,
+    "range": "15-30",
+    "cat": "Single-board computer",
+    "mem": "-",
+    "energy": "-",
+    "est": true
+   },
+   {
+    "board": "Jetson Orin Nano",
+    "method": "YOLO26 medium, outlines",
+    "ms": 15,
+    "range": "12-18",
+    "cat": "Embedded GPU",
+    "mem": "-",
+    "energy": "-",
+    "est": true
+   }
+  ]
+ },
+ "price": {
+  "source": "accuracy: results.md / upper_tiers.md; prices: boards.json and upper_tiers.md (approximate)",
+  "points": [
+   {
+    "id": "C1",
+    "board": "ESP32-CAM",
+    "label": "small detector",
+    "price": 8,
+    "names": 40.6
+   },
+   {
+    "id": "C3",
+    "board": "ESP32-CAM",
+    "label": "two-step",
+    "price": 8,
+    "names": 55.3
+   },
+   {
+    "id": "S1",
+    "board": "ESP32-S3",
+    "label": "medium detector",
+    "price": 12,
+    "names": 54.5
+   },
+   {
+    "id": "S3",
+    "board": "ESP32-S3",
+    "label": "two-step",
+    "price": 12,
+    "names": 56.5
+   },
+   {
+    "id": "S2",
+    "board": "ESP32-S3",
+    "label": "large detector",
+    "price": 12,
+    "names": 58.6
+   },
+   {
+    "id": "P2",
+    "board": "Pi Zero 2 W",
+    "label": "grid detector",
+    "price": 15,
+    "names": 58.6
+   },
+   {
+    "id": "P1",
+    "board": "Pi Zero 2 W",
+    "label": "YOLO26 nano",
+    "price": 15,
+    "names": 75.2
+   },
+   {
+    "id": "Pi5",
+    "board": "Pi 5",
+    "label": "same model, 5-10x faster (est.)",
+    "price": 80,
+    "names": 75.2,
+    "est": true
+   },
+   {
+    "id": "J2",
+    "board": "Pi 5 + AI HAT+",
+    "label": "YOLO26 small (est.)",
+    "price": 150,
+    "names": 78.0,
+    "est": true
+   },
+   {
+    "id": "J1",
+    "board": "Jetson Orin Nano",
+    "label": "YOLO26 medium (est.)",
+    "price": 250,
+    "names": 78.3,
+    "est": true
+   }
+  ]
+ }
 }

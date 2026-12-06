@@ -19,19 +19,28 @@ const BLEND := 2.0                 # seconds of camera flight between two slides
 const DRONE_SPAN := 0.95           # metres, tip to tip with props
 const FADE_OUT := 0.45
 const LOCK_TIME := 0.35
+const GAL_SIZE := 3.6
+const SIM_POS := Vector3(15.0, 3.4, 2.0)
+const SIM_SIZE := Vector2(9.6, 5.4)
+const DISSOLVE := 0.9
+const PRICE_LABEL := {"C3": "below", "S2": "left", "P1": "left", "J2": "above_left", "J1": "below_left"}
 
 const SLIDES := [
 	{"id": "dawn", "chapter": "Prologue", "light": "dawn", "dur": 13.0, "title": "SandScan", "line": "Every piece counts"},
 	{"id": "first", "chapter": "First find", "light": "morning", "dur": 13.0, "title": "", "line": "One drone, one $15 board, the AI on board"},
 	{"id": "data", "chapter": "The data", "light": "morning", "dur": 14.0, "title": "", "line": "Balanced data, tested on never-seen images"},
+	{"id": "gallery", "chapter": "Recognition", "light": "late", "dur": 22.5, "steps": 5, "title": "", "line": "What the $15 board sees in one picture"},
 	{"id": "baseline", "chapter": "Baseline", "light": "morning", "dur": 12.0, "title": "", "line": "Baseline: YOLO11 nano, no foundation model"},
 	{"id": "teacher", "chapter": "Method", "light": "late", "dur": 14.0, "title": "", "line": "The teacher trains the student"},
 	{"id": "test", "chapter": "Evaluation", "light": "noon", "dur": 13.0, "title": "", "line": "Never-seen test images"},
+	{"id": "bench_acc", "chapter": "Benchmark  1 / 2", "light": "noon", "dur": 14.0, "title": "", "line": "Accuracy on never-seen images"},
+	{"id": "bench_cost", "chapter": "Benchmark  2 / 2", "light": "noon", "dur": 14.0, "title": "", "line": "What it costs on the board"},
 	{"id": "esp32cam", "chapter": "Hardware  1 / 4", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
 	{"id": "esp32s3", "chapter": "Hardware  2 / 4", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
 	{"id": "pizero", "chapter": "Hardware  3 / 4", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
 	{"id": "jetson", "chapter": "Hardware  4 / 4", "light": "afternoon", "dur": 18.0, "title": "", "line": "Same beach, different brain"},
-	{"id": "pareto", "chapter": "Trade-off", "light": "night", "dur": 14.0, "title": "", "line": "The best trade-off: accuracy · speed · price"},
+	{"id": "price", "chapter": "Trade-off", "light": "night", "dur": 14.0, "title": "", "line": "Accuracy for the price"},
+	{"id": "sim", "chapter": "The simulator", "light": "late", "dur": 20.0, "title": "", "line": "Our test bench: the drone simulator"},
 	{"id": "mission", "chapter": "Mission", "light": "day", "dur": 24.0, "title": "", "line": "Simulated mission"},
 	{"id": "sunset", "chapter": "Epilogue", "light": "sunset", "dur": 14.0, "title": "Thank you", "line": "SandScan · Greenathon 1.0"},
 ]
@@ -95,6 +104,20 @@ var auto_shots := 0
 var loading := true
 var load_msg := "Loading"
 var drone_flying := true
+var step := 0                       # sub-step inside a slide (gallery: one photo per step)
+var step_t := 0.0
+var blend_len := BLEND
+var gallery := {}
+var gal_panels: Array = []
+var gal_step_locked := -1
+var gal_static := false
+var sim_frames: Array = []
+var sim_tex: ImageTexture
+var sim_root: Node3D
+var sim_frame := -1
+var sim_noted := {}
+var veil: TextureRect
+var veil_a := 0.0
 
 
 # ======================================================================================== set-up
@@ -151,7 +174,9 @@ func _ready() -> void:
 	_build_cards()
 	_build_test_grid()
 	_build_teacher()
-	_build_chart()
+	_build_gallery()
+	_build_sim()
+	chart = Node3D.new()
 	_build_sound()
 	_style_labels3d()
 	# shader warm-up: show every slide's look once behind the loading screen (no stutter on stage)
@@ -161,7 +186,11 @@ func _ready() -> void:
 		for k in 3:
 			_update(0.05)
 			await get_tree().process_frame
-	_enter(0, true)
+	var only := 0
+	if a.has("--only"):
+		only = int(a[a.find("--only") + 1])
+		set_meta("only", only)
+	_enter(maxi(only - 1, 0), true)
 	print("ready in %.1f s" % ((Time.get_ticks_msec() - t_load) / 1000.0))
 	loading = false
 	snd_beach.play()
@@ -515,15 +544,15 @@ func _build_bars() -> void:
 		bmat.albedo_color = Color("ece6da") if d["classes"][i] != "Plastic" else Color("d9a14a")
 		bmat.roughness = 0.85
 		mi.material_override = bmat
-		var h := 7.0 * float(d["train_objects"][i]) / mx
-		bm.size = Vector3(1.1, 1.0, 1.1)
-		mi.position = Vector3(2.0 + i * 4.3, 0, 23.5)
+		var h := 4.4 * float(d["train_objects"][i]) / mx
+		bm.size = Vector3(1.2, 1.0, 1.2)
+		mi.position = Vector3(2.4 + i * 2.2, 0, 14.0)
 		mi.visible = false
 		add_child(mi)
 		var l := Label3D.new()
 		l.text = "%s\n%s" % [d["classes"][i], _thousands(int(d["train_objects"][i]))]
 		l.font_size = 64
-		l.pixel_size = 0.0085
+		l.pixel_size = 0.0048
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.modulate = INK
 		l.outline_size = 12
@@ -536,7 +565,7 @@ func _build_bars() -> void:
 func _build_cards() -> void:
 	# a deck of real photos of the dataset that lifts off the sand and sorts itself: train / valid / test
 	var root := ProjectSettings.globalize_path("res://").path_join("../../data/honest").simplify_path()
-	var plan := [["train", 24, Vector3(13, 0, 6)], ["valid", 6, Vector3(9.5, 0, 6)], ["test", 4, Vector3(5.5, 0, 6)]]
+	var plan := [["train", 24, Vector3(4.6, 0, 5.5)], ["valid", 6, Vector3(3.3, 0, 5.5)], ["test", 4, Vector3(2.0, 0, 5.5)]]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	for p in plan:
@@ -551,7 +580,7 @@ func _build_cards() -> void:
 			img.generate_mipmaps()
 			var mi := MeshInstance3D.new()
 			var bm := BoxMesh.new()
-			bm.size = Vector3(1.6, 0.03, 1.6)
+			bm.size = Vector3(0.95, 0.02, 0.95)
 			mi.mesh = bm
 			var m := StandardMaterial3D.new()
 			m.albedo_texture = ImageTexture.create_from_image(img)
@@ -561,18 +590,18 @@ func _build_cards() -> void:
 			mi.visible = false
 			add_child(mi)
 			var start := Vector3(rng.randf_range(2, 28), 0.02, rng.randf_range(2, 18))
-			cards.append({"mi": mi, "start": start, "end": p[2] + Vector3(0, 0.05 + k * 0.06, 0),
+			cards.append({"mi": mi, "start": start, "end": p[2] + Vector3(0, 0.03 + k * 0.03, 0),
 				"spin": rng.randf_range(-PI, PI), "delay": rng.randf_range(0.0, 1.6) + (0.0 if p[0] == "train" else 0.6)})
 	for p in plan:
 		var l := Label3D.new()
 		l.text = p[0].to_upper()
 		l.font_size = 64
-		l.pixel_size = 0.006
+		l.pixel_size = 0.0034
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.modulate = PAPER
 		l.outline_size = 12
 		l.outline_modulate = Color(0, 0, 0, 0.6)
-		l.position = p[2] + Vector3(0, 2.2 if p[0] == "train" else 0.9, 0)
+		l.position = p[2] + Vector3(0, 1.05 if p[0] == "train" else 0.45, 0)
 		l.visible = false
 		add_child(l)
 		cards.append({"label": l})
@@ -881,7 +910,7 @@ func _apply_light() -> void:
 
 # ======================================================================================== slides
 func _input(event: InputEvent) -> void:
-	if loading:
+	if loading or auto:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k := (event as InputEventKey).keycode
@@ -890,6 +919,7 @@ func _input(event: InputEvent) -> void:
 		elif k in [KEY_LEFT, KEY_PAGEUP, KEY_BACKSPACE, KEY_UP]:
 			_go(slide - 1)
 		elif k == KEY_R:
+			_dissolve()
 			_enter(slide, false)
 		elif k >= KEY_0 and k <= KEY_9:
 			_go(9 if k == KEY_0 else k - KEY_1)
@@ -903,14 +933,46 @@ func _input(event: InputEvent) -> void:
 
 
 func _go(i: int) -> void:
+	var steps: int = SLIDES[slide].get("steps", 1)
+	if i == slide + 1 and step < steps - 1:
+		_set_step(step + 1)
+		return
+	if i == slide - 1 and step > 0:
+		_set_step(step - 1)
+		return
 	i = clampi(i, 0, SLIDES.size() - 1)
 	if i != slide:
+		_dissolve()
 		_enter(i, false)
+
+
+func _set_step(k: int) -> void:
+	step = k
+	step_t = 0.0
+	cam_from = cam.global_transform
+	cam_k = 0.0
+	blend_len = 1.5
+
+
+func _dissolve() -> void:
+	# freeze the current picture and fade it out over the next slide (the camera flies underneath)
+	if loading:
+		return
+	veil.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	veil_a = 1.0
+	veil.visible = true
 
 
 func _enter(i: int, instant: bool) -> void:
 	slide = i
 	st = 0.0
+	step = 0
+	step_t = 0.0
+	blend_len = BLEND
+	gal_step_locked = -1
+	gal_static = false
+	sim_noted = {}
+	sim_frame = -1
 	cam_from = cam.global_transform
 	cam_k = 1.0 if instant else 0.0
 	light_from = _light_now() if not instant and not light_to.is_empty() else {}
@@ -930,6 +992,10 @@ func _enter(i: int, instant: bool) -> void:
 			c["label"].visible = false
 	teacher.visible = false
 	flow.visible = false
+	sim_root.visible = id == "sim"
+	for g in gal_panels:
+		g["mi"].visible = false
+		(g["mat"] as StandardMaterial3D).albedo_color = Color(1, 1, 1, 0)
 	for t in tiles:
 		t["mi"].visible = false
 	chart.visible = id == "pareto"
@@ -1046,7 +1112,12 @@ func _process(delta: float) -> void:
 		hud.queue_redraw()
 		return
 	st += delta
-	cam_k = minf(1.0, cam_k + delta / BLEND)
+	step_t += delta
+	cam_k = minf(1.0, cam_k + delta / blend_len)
+	if veil_a > 0.0:
+		veil_a = maxf(0.0, veil_a - delta / DISSOLVE)
+		veil.modulate = Color(1, 1, 1, smoothstep(0.0, 1.0, veil_a))
+		veil.visible = veil_a > 0.0
 	light_k = minf(1.0, light_k + delta / 2.5)
 	_update(delta)
 	if auto:
@@ -1056,6 +1127,7 @@ func _process(delta: float) -> void:
 func _update(delta: float) -> void:
 	_apply_light()
 	var id: String = SLIDES[slide]["id"]
+	locks = locks.filter(func(L): return not L.has("die") or st - float(L["die"]) < 0.6)
 	var lb := 0.0 if id == "mission" else 1.0
 	letterbox = move_toward(letterbox, lb, delta * 0.8)
 	var target := Transform3D()
@@ -1079,10 +1151,10 @@ func _update(delta: float) -> void:
 			_drive_replay()
 			target = _chase(8.0, 6.5, -0.55 + st * 0.06, delta)
 		"data":
-			drone.position = Vector3(15, 7.5, 2.0)
+			drone.position = Vector3(8.6 + 0.4 * sin(st * 0.5), 5.0, 9.0)
 			_animate_data()
-			var eye := Vector3(9.0 + 3.0 * sin(st * 0.08), 12.0, -9.0)
-			target = _look(eye, Vector3(9.0, 1.5, 12))
+			var eye := Vector3(7.0 + 1.5 * sin(st * 0.08), 3.4, -3.0)
+			target = _look(eye, Vector3(7.0, 2.3, 13.0))
 		"teacher":
 			drone.position = Vector3(15 + 1.5 * sin(st * 0.4), 6.0, 12.0)
 			_animate_teacher()
@@ -1095,6 +1167,18 @@ func _update(delta: float) -> void:
 			target = _look(Vector3(15.0 + 3.0 * k, 11.0 - 3.0 * k, -1.0 + 3.0 * k), Vector3(15.0, 0.0, 11.0))
 		"esp32cam", "esp32s3", "pizero", "jetson":
 			target = _board_slide(delta)
+		"gallery":
+			target = _update_gallery(delta)
+		"sim":
+			target = _update_sim(delta)
+		"bench_acc", "bench_cost":
+			drone.position = Vector3(15.0 + 6.0 * sin(st * 0.15), 5.0, 9.0 + 4.0 * cos(st * 0.15))
+			var eye := Vector3(4.0 + st * 0.35, 13.0, -6.0)
+			target = _look(eye, Vector3(15.0, 0.0, 10.0))
+		"price":
+			drone.position = Vector3(30, 3, 30)
+			_price_locks()
+			target = _look(Vector3(15.0 + st * 0.1, 1.8, 16.0), Vector3(15.0, 4.0, -20.0))
 		"pareto":
 			drone.position = Vector3(30, 3, 30)
 			var ang := -0.22 + st * 0.02
@@ -1159,7 +1243,7 @@ func _drive_replay() -> void:
 # ======================================================================================== slide animations
 func _animate_data() -> void:
 	for b in bars:
-		var k := smoothstep(0.0, 1.0, clampf((st - 0.8 - b["x"] * 0.03) / 1.6, 0.0, 1.0))
+		var k := smoothstep(0.0, 1.0, clampf((st - 0.8 - b["x"] * 0.06) / 1.6, 0.0, 1.0))
 		var h: float = maxf(0.01, b["h"] * k)
 		var mi: MeshInstance3D = b["mi"]
 		mi.visible = true
@@ -1167,7 +1251,7 @@ func _animate_data() -> void:
 		mi.position.y = h / 2.0
 		var l: Label3D = b["label"]
 		l.visible = k > 0.6
-		l.position = Vector3(b["x"], h + 1.1, 23.5)
+		l.position = Vector3(b["x"], h + 0.45, 14.0)
 	for c in cards:
 		if not c.has("mi"):
 			c["label"].visible = st > 6.5
@@ -1395,6 +1479,15 @@ func _build_hud() -> void:
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.draw.connect(_draw_hud)
 	layer.add_child(hud)
+	var vl := CanvasLayer.new()
+	vl.layer = 10
+	add_child(vl)
+	veil = TextureRect.new()
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.stretch_mode = TextureRect.STRETCH_SCALE
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	veil.visible = false
+	vl.add_child(veil)
 	var dir := "res://mission/fonts/"
 	serif = _font_file(dir + "InstrumentSerif-Regular.ttf", "Georgia")
 	serif_it = _font_file(dir + "InstrumentSerif-Italic.ttf", "Georgia")
@@ -1491,6 +1584,10 @@ func _draw_hud() -> void:
 			has_left = true
 		else:
 			has_right = true
+	if id in ["bench_acc", "bench_cost"]:
+		hud.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.02, 0.025, 0.03, 0.62))
+	elif id == "price":
+		hud.draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, 0.3))
 	_shade(Rect2(0, sz.y * 0.58, sz.x, sz.y * 0.42), 0.5, 0.0, false)
 	if has_left:
 		_shade(Rect2(0, 0, sz.x * 0.5, sz.y), 0.42, 0.0, true)
@@ -1517,6 +1614,16 @@ func _draw_hud() -> void:
 		_text(serif, Vector2(x0 - 2 * u, base + rise), s["line"], 58 * u, Color(PAPER, k))
 	for L in locks:
 		_draw_lock(L, sz, u)
+	if id == "gallery":
+		_draw_gallery(sz, u)
+	if id == "sim":
+		_draw_sim(sz, u)
+	if id == "bench_acc":
+		_draw_bench_acc(sz, u, bar)
+	if id == "bench_cost":
+		_draw_bench_cost(sz, u, bar)
+	if id == "price":
+		_draw_price(sz, u, bar)
 	if id == "mission":
 		_draw_mission_panel(sz, u, bar)
 	if id == "test":
@@ -1531,6 +1638,10 @@ func _draw_lock(L: Dictionary, sz: Vector2, u: float) -> void:
 	if age < 0.0:
 		return
 	var a := _ease(age / 0.7)
+	if L.has("die"):
+		a *= 1.0 - _ease((st - float(L["die"])) / 0.45)
+		if a <= 0.005:
+			return
 	var rise := (1.0 - a) * 12 * u
 	var p := Vector2(L["at"].x * sz.x, L["at"].y * sz.y)
 	var title: String = L["title"]
@@ -1666,9 +1777,474 @@ func _draw_credits(sz: Vector2, u: float, bar: float) -> void:
 	_text(caps, Vector2(x, y + 10 * u), "TYPE   INSTRUMENT SERIF · INSTRUMENT SANS (OFL)", 11 * u, Color(MUTED, a * MUTED.a))
 
 
+# ======================================================================================== new slides: gallery, simulator
+func _build_gallery() -> void:
+	# real test photos with the Pi Zero model's own outlines (computed offline: mission/gallery.json)
+	if not FileAccess.file_exists("res://mission/gallery.json"):
+		return
+	gallery = JSON.parse_string(FileAccess.get_file_as_string("res://mission/gallery.json"))
+	var root := ProjectSettings.globalize_path("res://").path_join("../../data/honest/test/images").simplify_path()
+	var k := 0
+	for im in gallery["images"]:
+		# which reference piece each outline matches (box overlap >= 50 %), to colour wrong materials
+		for p in im["preds"]:
+			var best := 0.0
+			p["ref"] = ""
+			for g in im["gt"]:
+				var v := _box_iou(_bbox(p["poly"]), _bbox(g["poly"]))
+				if v > best and v >= 0.5:
+					best = v
+					p["ref"] = g["name"]
+		var img := Image.load_from_file(root.path_join(im["file"]))
+		if img == null:
+			continue
+		img.resize(768, int(768.0 * float(im["h"]) / float(im["w"])), Image.INTERPOLATE_LANCZOS)
+		img.generate_mipmaps()
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = ImageTexture.create_from_image(img)
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(1, 1, 1, 0)
+		m.disable_fog = true
+		var mi := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		var sz := Vector2(GAL_SIZE, GAL_SIZE * float(im["h"]) / float(im["w"]))
+		q.size = sz
+		mi.mesh = q
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var pos := Vector3(3.0 + k * 6.5, 2.6, 1.0)
+		mi.position = pos
+		mi.visible = false
+		add_child(mi)
+		gal_panels.append({"mi": mi, "mat": m, "pos": pos, "size": sz, "im": im})
+		k += 1
+
+
+func _bbox(poly: Array) -> Rect2:
+	var lo := Vector2(1e9, 1e9)
+	var hi := Vector2(-1e9, -1e9)
+	for q in poly:
+		lo = Vector2(minf(lo.x, q[0]), minf(lo.y, q[1]))
+		hi = Vector2(maxf(hi.x, q[0]), maxf(hi.y, q[1]))
+	return Rect2(lo, hi - lo)
+
+
+func _box_iou(a: Rect2, b: Rect2) -> float:
+	var i := a.intersection(b).get_area()
+	var u := a.get_area() + b.get_area() - i
+	return i / u if u > 0.0 else 0.0
+
+
+func _gal_world(panel: Dictionary, uv: Vector2) -> Vector3:
+	var s: Vector2 = panel["size"]
+	return (panel["pos"] as Vector3) + Vector3((uv.x - 0.5) * s.x, (0.5 - uv.y) * s.y, 0.02)
+
+
+func _build_sim() -> void:
+	# stills recorded from the real simulator (mission/tools/capture_sim.gd), shown on a screen on the beach
+	for i in 36:
+		var path := ProjectSettings.globalize_path("res://mission/simcap/f%02d.jpg" % i)
+		if not FileAccess.file_exists(path):
+			break
+		var img := Image.load_from_file(path)
+		img.generate_mipmaps()
+		sim_frames.append(img)
+	sim_root = Node3D.new()
+	sim_root.position = SIM_POS
+	sim_root.visible = false
+	add_child(sim_root)
+	if sim_frames.is_empty():
+		return
+	sim_tex = ImageTexture.create_from_image(sim_frames[0])
+	var bezel := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(SIM_SIZE.x + 0.22, SIM_SIZE.y + 0.22, 0.12)
+	bezel.mesh = bm
+	var dm := StandardMaterial3D.new()
+	dm.albedo_color = Color(0.035, 0.037, 0.04)
+	dm.roughness = 0.45
+	bezel.material_override = dm
+	bezel.position = Vector3(0, 0, -0.075)
+	sim_root.add_child(bezel)
+	for sx in [-1.0, 1.0]:
+		var leg := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.05
+		cy.bottom_radius = 0.05
+		cy.height = SIM_POS.y
+		leg.mesh = cy
+		leg.material_override = dm
+		leg.position = Vector3(sx * SIM_SIZE.x * 0.36, -SIM_POS.y / 2.0, -0.18)
+		sim_root.add_child(leg)
+	var scr := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = SIM_SIZE
+	scr.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = sim_tex
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.disable_fog = true
+	scr.material_override = m
+	scr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sim_root.add_child(scr)
+
+
+func _sim_world(uv: Vector2) -> Vector3:
+	return SIM_POS + Vector3((uv.x - 0.5) * SIM_SIZE.x, (0.5 - uv.y) * SIM_SIZE.y, 0.03)
+
+
+const SIM_NOTES := [
+	[Vector2(0.14, 0.16), "1 · Debug panel", "Which brain flies", "card, model, how long each answer takes (here the laptop emulates the card)"],
+	[Vector2(0.14, 0.45), "2 · Survey score", "Scored live", "recall, precision and right material, against the beach's truth"],
+	[Vector2(0.14, 0.6), "3 · Render", "55–60 FPS", "the simulator itself, on the laptop's Intel UHD graphics"],
+	[Vector2(0.86, 0.24), "4 · AI camera", "The model's picture", "4 m wide from 5 m up, with the outlines it returned"],
+	[Vector2(0.11, 0.85), "5 · Map", "Every piece tracked", "found · missed · wrong material · false alarm"]]
+
+
+func _update_sim(delta: float) -> Transform3D:
+	var big := st >= 12.5
+	var idx := (int(st * 2.0) % 24) if not big else mini(24 + int((st - 12.5) * 2.0), sim_frames.size() - 1)
+	if idx != sim_frame and idx < sim_frames.size():
+		sim_frame = idx
+		sim_tex.update(sim_frames[idx])
+	drone.position = SIM_POS + Vector3(5.8, -2.3 + 0.08 * sin(st * 1.7), 2.2)
+	drone.rotation = Vector3(0, 0.6 + 0.15 * sin(st * 0.4), 0)
+	for i in SIM_NOTES.size():
+		if not sim_noted.has(i) and st > 4.0 + i * 1.3 and not big:
+			sim_noted[i] = st
+			var n: Array = SIM_NOTES[i]
+			_lock(n[1], n[2], Vector2(0.705, 0.16 + i * 0.112), false, n[3])
+	if big and not sim_noted.has(99):
+		sim_noted[99] = st
+		for L in locks:
+			L["die"] = st
+		_lock("6 · Tab: the AI view, full size", "What the model sees", Vector2(0.705, 0.16), false,
+			"outlines and material labels, drawn from the model's answers")
+	var k := _ease(clampf(st / 3.8, 0.0, 1.0))
+	var eye := SIM_POS + Vector3(7.0, 1.0, 24.0).lerp(Vector3(3.7, -0.75, 11.5), k)
+	var at := SIM_POS + Vector3(1.0, -0.3, 0.0).lerp(Vector3(3.7, -0.75, 0.0), k)
+	return _look(eye, at)
+
+
+func _draw_sim(sz: Vector2, u: float) -> void:
+	var marks := []
+	for i in SIM_NOTES.size():
+		if sim_noted.has(i):
+			marks.append([SIM_NOTES[i][0], str(i + 1), float(sim_noted[i]), float(sim_noted.get(99, -1.0))])
+	if sim_noted.has(99):
+		marks.append([Vector2(0.72, 0.5), "6", float(sim_noted[99]), -1.0])
+	for mk in marks:
+		var a := _ease((st - float(mk[2])) / 0.45)
+		if float(mk[3]) >= 0.0:
+			a *= 1.0 - _ease((st - float(mk[3])) / 0.45)
+		if a <= 0.01:
+			continue
+		var p := cam.unproject_position(_sim_world(mk[0]))
+		var r := 15 * u * (1.0 + 0.35 * (1.0 - a))
+		hud.draw_circle(p, r, Color(0.02, 0.02, 0.03, 0.72 * a))
+		hud.draw_arc(p, r, 0, TAU, 40, Color(PAPER, a), maxf(1.0, 1.6 * u), true)
+		_text(sans_med, p + Vector2(-20 * u, 5 * u), mk[1], 14 * u, Color(PAPER, a), 40 * u, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+func _update_gallery(delta: float) -> Transform3D:
+	for k in gal_panels.size():
+		var m: StandardMaterial3D = gal_panels[k]["mat"]
+		var a := move_toward(m.albedo_color.a, 1.0 if k == step else 0.0, delta * 1.6)
+		m.albedo_color = Color(1, 1, 1, a)
+		gal_panels[k]["mi"].visible = a > 0.01
+	if gal_panels.is_empty():
+		return _look(Vector3(15, 3, 8), Vector3(15, 2, 0))
+	var P: Vector3 = gal_panels[step]["pos"]
+	drone.position = P + Vector3(4.0 + 0.15 * sin(st * 0.7), 1.0 + 0.06 * sin(st * 1.3), 1.5)
+	drone.rotation = Vector3(0, 0.5, 0)
+	if gal_step_locked != step:
+		gal_step_locked = step
+		var im: Dictionary = gal_panels[step]["im"]
+		for L in locks:
+			if L.get("key", "") == "gal":
+				L["die"] = st
+		_lock("Image %d of %d · never seen in training" % [step + 1, gal_panels.size()],
+			"%d found · %d right material" % [int(im["found"]), int(im["right"])], Vector2(0.66, 0.17), false,
+			"%d pieces in the reference" % im["gt"].size())
+		locks[-1]["key"] = "gal"
+		if not gal_static:
+			gal_static = true
+			var s: Dictionary = gallery["summary"]
+			_lock("Model", "YOLO26 nano-seg, 320 px", Vector2(0.66, 0.31), false, "the model that flies on the $15 Pi Zero 2 W")
+			_lock("All %d test images" % int(s["test_images"]), "%d of %d found · %d right" % [int(s["found"]), int(s["objects"]), int(s["right"])],
+				Vector2(0.66, 0.45), false, "found = its outline overlaps the reference by 50 % or more")
+	return _look(P + Vector3(2.7, 0.0, 8.0), P + Vector3(2.7, -0.25, 0.0))
+
+
+func _draw_gallery(sz: Vector2, u: float) -> void:
+	if gal_panels.is_empty():
+		return
+	var panel: Dictionary = gal_panels[step]
+	var im: Dictionary = panel["im"]
+	var j := 0
+	for p in im["preds"]:
+		var f := _ease((step_t - 0.9 - j * 0.5) / 0.8)
+		j += 1
+		if f <= 0.0:
+			continue
+		var pts := PackedVector2Array()
+		var top := Vector2(0, 1e9)
+		for q in p["poly"]:
+			var sp := cam.unproject_position(_gal_world(panel, Vector2(q[0], q[1])))
+			pts.append(sp)
+			if sp.y < top.y:
+				top = sp
+		var wrong: bool = p["ref"] != "" and p["ref"] != p["name"]
+		var c: Color = AMBER if wrong else PAPER
+		_poly_partial(pts, f, Color(0, 0, 0, 0.45), 4.5 * u)
+		_poly_partial(pts, f, c, 2.0 * u)
+		if f > 0.55:
+			var a := _ease((f - 0.55) / 0.45)
+			var elbow := top + Vector2(26 * u, -30 * u)
+			var lc := Color(c, a)
+			hud.draw_line(top, elbow, Color(0, 0, 0, 0.35 * a), 3.4 * u, true)
+			hud.draw_line(top, elbow, lc, 1.3 * u, true)
+			hud.draw_line(elbow, elbow + Vector2(14 * u, 0), lc, 1.3 * u, true)
+			var name := str(p["name"]).to_upper()
+			_text(caps, elbow + Vector2(20 * u, 5 * u), name, 13 * u, lc, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 0.6)
+			var nw := caps.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * u)).x
+			_text(sans_med, elbow + Vector2(28 * u + nw, 5 * u), "%d%%" % int(round(float(p["score"]) * 100.0)), 13 * u, Color(PAPER, 0.85 * a), -1.0, HORIZONTAL_ALIGNMENT_LEFT, 0.6)
+			if wrong:
+				_text(sans_med, elbow + Vector2(20 * u, 24 * u), "labelled: " + str(p["ref"]), 13 * u, lc, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 0.6)
+
+
+func _poly_partial(pts: PackedVector2Array, f: float, c: Color, w: float) -> void:
+	var n := pts.size()
+	if n < 2:
+		return
+	var total := 0.0
+	for i in n:
+		total += pts[i].distance_to(pts[(i + 1) % n])
+	var left := total * clampf(f, 0.0, 1.0)
+	for i in n:
+		var a := pts[i]
+		var b := pts[(i + 1) % n]
+		var d := a.distance_to(b)
+		if left <= 0.0:
+			break
+		if d > left:
+			b = a.lerp(b, left / d)
+		hud.draw_line(a, b, c, w, true)
+		left -= d
+
+
+# ======================================================================================== new slides: benchmarks, price
+func _bench_header(x: float, y: float, s: String, u: float, w := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	_text(caps, Vector2(x, y), s, 11 * u, Color(MUTED, MUTED.a * _ease((st - 0.4) / 0.6)), w, align)
+
+
+func _draw_bench_acc(sz: Vector2, u: float, bar: float) -> void:
+	var B: Dictionary = data["bench_acc"]
+	var rows: Array = B["rows"]
+	var x0 := 84 * u
+	var y := bar + 62 * u
+	var cx := [x0, x0 + 215 * u, x0 + 500 * u, x0 + 860 * u, x0 + 1200 * u]
+	var bw := 250 * u
+	_bench_header(cx[0], y, "BOARD", u)
+	_bench_header(cx[1], y, "METHOD", u)
+	_bench_header(cx[2], y, "FINDS THE PIECE  %", u)
+	_bench_header(cx[3], y, "NAMES THE MATERIAL  %", u)
+	_bench_header(cx[4] - 60 * u, y, "FALSE ALARMS / 100 M²", u, 230 * u, HORIZONTAL_ALIGNMENT_RIGHT)
+	var right_edge: float = cx[4] + 170 * u
+	hud.draw_line(Vector2(x0, y + 14 * u), Vector2(right_edge, y + 14 * u), Color(PAPER, 0.3 * _ease((st - 0.3) / 0.6)), maxf(1.0, u))
+	var rh := 34 * u
+	for i in rows.size():
+		var r: Dictionary = rows[i]
+		var a := _ease((st - 0.6 - i * 0.07) / 0.6)
+		var k := _ease((st - 1.0 - i * 0.07) / 0.9)
+		var ry := y + 14 * u + (i + 1) * rh
+		if r.get("hl", false):
+			hud.draw_rect(Rect2(x0 - 14 * u, ry - 24 * u, right_edge - x0 + 28 * u, rh), Color(1, 1, 1, 0.08 * a))
+		if r["board"] != "" and i > 0:
+			hud.draw_line(Vector2(x0, ry - 24 * u), Vector2(right_edge, ry - 24 * u), Color(PAPER, 0.12 * a), maxf(1.0, u))
+		var dim := 0.55 if r.get("ref", false) else 1.0
+		_text(sans_med, Vector2(cx[0], ry), r["board"], 16 * u, Color(PAPER, a * dim))
+		_text(sans, Vector2(cx[1], ry), r["method"], 16 * u, Color(PAPER, 0.85 * a * dim))
+		for col in [[2, "finds", 0.4], [3, "names", 0.92]]:
+			var v := float(r[col[1]])
+			var x: float = cx[col[0]]
+			hud.draw_line(Vector2(x, ry - 6 * u), Vector2(x + bw, ry - 6 * u), Color(PAPER, 0.1 * a), maxf(1.0, u))
+			hud.draw_rect(Rect2(x, ry - 11 * u, bw * v / 100.0 * k, 10 * u), Color(PAPER, float(col[2]) * a * dim))
+			_text(serif, Vector2(x + bw + 12 * u, ry + 2 * u), "%.1f" % v, 21 * u, Color(PAPER, a * dim))
+		var fa := float(r["fa"])
+		_text(serif, Vector2(cx[4], ry + 2 * u), "—" if fa < 0.0 else "%.1f" % fa, 21 * u, Color(PAPER, a * dim), 170 * u, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(sans, Vector2(x0, y + 14 * u + (rows.size() + 1) * rh + 8 * u), B["note"], 14 * u, Color(PAPER, 0.7 * _ease((st - 2.0) / 0.8)), right_edge - x0)
+
+
+func _draw_bench_cost(sz: Vector2, u: float, bar: float) -> void:
+	var B: Dictionary = data["bench_cost"]
+	var rows: Array = B["rows"]
+	var x0 := 84 * u
+	var y := bar + 62 * u
+	var cx := [x0, x0 + 215 * u, x0 + 500 * u, x0 + 930 * u, x0 + 1050 * u, x0 + 1210 * u, x0 + 1390 * u]
+	var bw := 300 * u
+	_bench_header(cx[0], y, "BOARD", u)
+	_bench_header(cx[1], y, "METHOD", u)
+	_bench_header(cx[2], y, "TIME PER PICTURE  ·  LOG SCALE", u)
+	_bench_header(cx[3] - 60 * u, y, "FPS", u, 100 * u, HORIZONTAL_ALIGNMENT_RIGHT)
+	_bench_header(cx[4], y, "LEVEL", u)
+	_bench_header(cx[5], y, "MEMORY", u)
+	_bench_header(cx[6] - 100 * u, y, "ENERGY MJ / M²", u, 160 * u, HORIZONTAL_ALIGNMENT_RIGHT)
+	var right_edge: float = cx[6] + 60 * u
+	hud.draw_line(Vector2(x0, y + 14 * u), Vector2(right_edge, y + 14 * u), Color(PAPER, 0.3 * _ease((st - 0.3) / 0.6)), maxf(1.0, u))
+	var rh := 40 * u
+	var lo := log(5.0) / log(10.0)
+	var hi := log(2000.0) / log(10.0)
+	for i in rows.size():
+		var r: Dictionary = rows[i]
+		var a := _ease((st - 0.6 - i * 0.08) / 0.6)
+		var k := _ease((st - 1.0 - i * 0.08) / 0.9)
+		var ry := y + 14 * u + (i + 1) * rh
+		if r.get("hl", false):
+			hud.draw_rect(Rect2(x0 - 14 * u, ry - 27 * u, right_edge - x0 + 28 * u, rh), Color(1, 1, 1, 0.08 * a))
+		if r["board"] != "" and i > 0:
+			hud.draw_line(Vector2(x0, ry - 27 * u), Vector2(right_edge, ry - 27 * u), Color(PAPER, 0.12 * a), maxf(1.0, u))
+		var est: bool = r.get("est", false)
+		_text(sans_med, Vector2(cx[0], ry), r["board"], 16 * u, Color(PAPER, a))
+		_text(sans, Vector2(cx[1], ry), r["method"], 16 * u, Color(PAPER, 0.85 * a))
+		var ms := float(r["ms"])
+		var frac := clampf((log(ms) / log(10.0) - lo) / (hi - lo), 0.02, 1.0)
+		hud.draw_line(Vector2(cx[2], ry - 6 * u), Vector2(cx[2] + bw, ry - 6 * u), Color(PAPER, 0.1 * a), maxf(1.0, u))
+		hud.draw_rect(Rect2(cx[2], ry - 11 * u, bw * frac * k, 10 * u), Color(PAPER, (0.45 if est else 0.9) * a))
+		var tl := ("~%d ms" % int(ms)) if not est else ("%s ms est." % r["range"])
+		_text(serif, Vector2(cx[2] + bw + 12 * u, ry + 2 * u), tl, 20 * u, Color(PAPER, a))
+		var fps := 1000.0 / ms
+		_text(serif, Vector2(cx[3] - 60 * u, ry + 2 * u), _fmt_fps(fps), 21 * u, Color(PAPER, a), 100 * u, HORIZONTAL_ALIGNMENT_RIGHT)
+		var lv := _level(r["cat"], fps)
+		_text(serif, Vector2(cx[4], ry + 2 * u), str(lv), 21 * u, Color(PAPER, a))
+		var abbr := {"Microcontroller": "MCU", "Single-board computer": "SBC", "Embedded GPU": "GPU"}
+		_text(caps, Vector2(cx[4] + 18 * u, ry), abbr.get(r["cat"], ""), 10 * u, Color(MUTED, a * MUTED.a))
+		var mem: String = r["mem"]
+		_text(sans, Vector2(cx[5], ry), "—" if mem == "-" else mem, 16 * u, Color(PAPER, 0.85 * a))
+		var en: String = r["energy"]
+		_text(serif, Vector2(cx[6] - 100 * u, ry + 2 * u), "—" if en == "-" else en.replace(" + close-ups", "+"), 21 * u, Color(PAPER, a), 160 * u, HORIZONTAL_ALIGNMENT_RIGHT)
+	var fy := y + 14 * u + (rows.size() + 1) * rh + 4 * u
+	_text(sans, Vector2(x0, fy), "Level = the challenge's FPS grid per category (level 1 is best): MCU ≥ 5 · 2 · 0.5 FPS, SBC ≥ 10 · 5 · 2, GPU ≥ 30 · 15 · 5.", 14 * u, Color(PAPER, 0.7 * _ease((st - 2.0) / 0.8)), right_edge - x0)
+	_text(sans, Vector2(x0, fy + 22 * u), "Memory: measured in Espressif's QEMU emulator. Time and energy: estimated from published calibrations, ±50 % above $20. 66.6+ = the detector's share; the close-ups add to it.", 14 * u, Color(PAPER, 0.7 * _ease((st - 2.0) / 0.8)), right_edge - x0)
+
+
+func _draw_price(sz: Vector2, u: float, bar: float) -> void:
+	var pts: Array = data["price"]["points"]
+	var L := 170 * u
+	var R := sz.x * 0.6
+	var T := bar + 96 * u
+	var Bt := sz.y - bar - 270 * u
+	var a0 := _ease((st - 0.3) / 0.7)
+	var lo := log(5.0) / log(10.0)
+	var hi := log(320.0) / log(10.0)
+	var px := func(price: float) -> float: return L + (log(price) / log(10.0) - lo) / (hi - lo) * (R - L)
+	var py := func(v: float) -> float: return Bt - (v - 35.0) / (82.0 - 35.0) * (Bt - T)
+	# budget zone
+	var xb: float = px.call(20.0)
+	hud.draw_rect(Rect2(L, T, xb - L, Bt - T), Color(1, 1, 1, 0.05 * a0))
+	hud.draw_dashed_line(Vector2(xb, T - 18 * u), Vector2(xb, Bt), Color(PAPER, 0.6 * a0), maxf(1.0, 1.2 * u), 6 * u)
+	_text(caps, Vector2(xb + 8 * u, T - 8 * u), "$20 BUDGET", 11 * u, Color(PAPER, 0.8 * a0))
+	# axes and ticks
+	hud.draw_line(Vector2(L, Bt), Vector2(R, Bt), Color(PAPER, 0.4 * a0), maxf(1.0, u))
+	hud.draw_line(Vector2(L, T), Vector2(L, Bt), Color(PAPER, 0.4 * a0), maxf(1.0, u))
+	for pr in [5, 10, 20, 50, 100, 250]:
+		var x: float = px.call(float(pr))
+		hud.draw_line(Vector2(x, Bt), Vector2(x, Bt + 6 * u), Color(PAPER, 0.4 * a0), maxf(1.0, u))
+		_text(sans, Vector2(x - 30 * u, Bt + 26 * u), "$%d" % pr, 14 * u, Color(PAPER, 0.75 * a0), 60 * u, HORIZONTAL_ALIGNMENT_CENTER)
+	for v in [40, 50, 60, 70, 80]:
+		var y: float = py.call(float(v))
+		hud.draw_line(Vector2(L, y), Vector2(R, y), Color(PAPER, 0.07 * a0), maxf(1.0, u))
+		_text(sans, Vector2(L - 56 * u, y + 5 * u), "%d %%" % v, 14 * u, Color(PAPER, 0.75 * a0), 46 * u, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(caps, Vector2(L, Bt + 56 * u), "PRICE OF THE BOARD  ·  LOG SCALE", 11 * u, Color(MUTED, MUTED.a * a0))
+	_text(caps, Vector2(L, T - 34 * u), "NAMES THE MATERIAL (F1, TEST)", 11 * u, Color(MUTED, MUTED.a * a0))
+	# frontier: the most accuracy money buys
+	var front := []
+	var bestv := -1.0
+	var sorted_pts := pts.duplicate()
+	sorted_pts.sort_custom(func(p, q): return float(p["price"]) < float(q["price"]) or (float(p["price"]) == float(q["price"]) and float(p["names"]) > float(q["names"])))
+	for p in sorted_pts:
+		if float(p["names"]) > bestv + 0.01:
+			front.append(p)
+			bestv = float(p["names"])
+	var fl := _ease((st - 2.2) / 1.6)
+	var poly := PackedVector2Array()
+	for p in front:
+		poly.append(Vector2(px.call(float(p["price"])), py.call(float(p["names"]))))
+	if poly.size() > 1 and fl > 0.0:
+		var total := 0.0
+		for i in poly.size() - 1:
+			total += poly[i].distance_to(poly[i + 1])
+		var left := total * fl
+		for i in poly.size() - 1:
+			if left <= 0.0:
+				break
+			var d := poly[i].distance_to(poly[i + 1])
+			var b := poly[i + 1] if d <= left else poly[i].lerp(poly[i + 1], left / d)
+			hud.draw_line(poly[i], b, Color(PAPER, 0.75), maxf(1.0, 1.6 * u), true)
+			left -= d
+	var n := 0
+	for p in pts:
+		var a := _ease((st - 1.0 - n * 0.12) / 0.5)
+		n += 1
+		var on := front.has(p)
+		var est: bool = p.get("est", false)
+		var c := Color(PAPER, a) if not est else Color(Color("b8a9d8"), a)
+		var pp := Vector2(px.call(float(p["price"])), py.call(float(p["names"])))
+		if on:
+			hud.draw_circle(pp, 6.5 * u * (0.6 + 0.4 * a), c)
+			var name := "%s · %s" % [p["board"], str(p["label"]).replace(" (est.)", "")]
+			var val := "%.1f %%" % float(p["names"])
+			var place: String = PRICE_LABEL.get(p["id"], "right")
+			var W := 300 * u
+			match place:
+				"left":
+					_text(sans_med, pp + Vector2(-14 * u - W, -3 * u), name, 14 * u, c, W, HORIZONTAL_ALIGNMENT_RIGHT, 0.5)
+					_text(serif, pp + Vector2(-14 * u - W, 19 * u), val, 18 * u, c, W, HORIZONTAL_ALIGNMENT_RIGHT, 0.5)
+				"above_left":
+					_text(sans_med, pp + Vector2(10 * u - W, -38 * u), name, 14 * u, c, W, HORIZONTAL_ALIGNMENT_RIGHT, 0.5)
+					_text(serif, pp + Vector2(10 * u - W, -16 * u), val, 18 * u, c, W, HORIZONTAL_ALIGNMENT_RIGHT, 0.5)
+				"below_left":
+					_text(sans_med, pp + Vector2(10 * u - W, 28 * u), name, 14 * u, c, W, HORIZONTAL_ALIGNMENT_RIGHT, 0.5)
+					_text(serif, pp + Vector2(10 * u - W, 50 * u), val, 18 * u, c, W, HORIZONTAL_ALIGNMENT_RIGHT, 0.5)
+				"below":
+					_text(sans_med, pp + Vector2(-10 * u, 28 * u), name, 14 * u, c, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 0.5)
+					_text(serif, pp + Vector2(-10 * u, 50 * u), val, 18 * u, c, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 0.5)
+				_:
+					_text(sans_med, pp + Vector2(14 * u, -3 * u), name, 14 * u, c, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 0.5)
+					_text(serif, pp + Vector2(14 * u, 19 * u), val, 18 * u, c, -1.0, HORIZONTAL_ALIGNMENT_LEFT, 0.5)
+		else:
+			hud.draw_arc(pp, 4.5 * u, 0, TAU, 20, Color(c, 0.6 * a), maxf(1.0, 1.3 * u), true)
+			if p["id"] == "Pi5":
+				_text(sans, pp + Vector2(-110 * u, 22 * u), "Pi 5 alone · same model", 12 * u, Color(c, 0.75 * a), 220 * u, HORIZONTAL_ALIGNMENT_CENTER)
+	var la := _ease((st - 2.0) / 0.6)
+	hud.draw_circle(Vector2(L + 6 * u, Bt + 84 * u), 4.5 * u, Color(PAPER, la))
+	_text(sans, Vector2(L + 18 * u, Bt + 89 * u), "measured on the board (emulated)", 13 * u, Color(PAPER, 0.8 * la))
+	hud.draw_circle(Vector2(L + 266 * u, Bt + 84 * u), 4.5 * u, Color(Color("b8a9d8"), la))
+	_text(sans, Vector2(L + 278 * u, Bt + 89 * u), "accuracy measured, board speed estimated", 13 * u, Color(Color("b8a9d8"), 0.9 * la))
+	hud.draw_arc(Vector2(L + 586 * u, Bt + 84 * u), 4.5 * u, 0, TAU, 20, Color(PAPER, 0.6 * la), maxf(1.0, 1.3 * u), true)
+	_text(sans, Vector2(L + 598 * u, Bt + 89 * u), "beaten by a cheaper option", 13 * u, Color(PAPER, 0.7 * la))
+
+
+func _price_locks() -> void:
+	if st > 3.6 and locks.size() == 0:
+		_lock("Best under $20", "Pi Zero 2 W · 75.2 %", Vector2(0.66, 0.17), false, "$15 · YOLO26 nano with outlines, on the drone")
+	if st > 5.0 and locks.size() == 1:
+		_lock("Cheapest that names the material", "ESP32-CAM · 55.3 %", Vector2(0.66, 0.3), false, "about $8 · two-step on the chip")
+	if st > 6.4 and locks.size() == 2:
+		_lock("Beyond the budget", "+3.1 points for +$235", Vector2(0.66, 0.43), false, "Jetson Orin Nano Super · accuracy measured, speed estimated")
+
+
 # ======================================================================================== auto test
 func _auto_step() -> void:
 	var dur: float = SLIDES[slide]["dur"]
+	var steps: int = SLIDES[slide].get("steps", 1)
+	if steps > 1:
+		var want := mini(int(st / (dur / steps)), steps - 1)
+		if want != step:
+			_set_step(want)
+	if st - get_process_delta_time() < 0.35 and st >= 0.35 and slide > 0:
+		get_viewport().get_texture().get_image().save_png(auto_dir.path_join("slide_%02d_%s_dz.png" % [slide + 1, SLIDES[slide]["id"]]))
 	for frac in [0.18, 0.4, 0.95]:
 		var at: float = dur * frac
 		if st - get_process_delta_time() < at and st >= at:
@@ -1676,7 +2252,7 @@ func _auto_step() -> void:
 			img.save_png(auto_dir.path_join("slide_%02d_%s_%d.png" % [slide + 1, SLIDES[slide]["id"], int(frac * 100)]))
 	if st >= dur:
 		print("slide %d %s: %d FPS" % [slide + 1, SLIDES[slide]["id"], Engine.get_frames_per_second()])
-		if slide + 1 >= SLIDES.size():
+		if slide + 1 >= SLIDES.size() or has_meta("only"):
 			get_tree().quit()
 		else:
 			_go(slide + 1)
