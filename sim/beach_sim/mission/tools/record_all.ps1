@@ -1,5 +1,5 @@
 ﻿# Records the real flights replayed by the presentation (one per card). Needs the user's desktop session.
-$root = "C:\Users\user\OneDrive\Desktop\Claude\Greenathon\SandScan"
+$root = (Resolve-Path "$PSScriptRoot\..\..\..\..").Path   # the repository folder (this file is in sim\beach_sim\mission\tools)
 $sim = "$root\sim\beach_sim"
 $out = "$sim\mission\recorded"
 $godot = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\godot.exe"

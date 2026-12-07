@@ -84,3 +84,6 @@ sim/**/*.import
 # ---------------------------------------------------------------- GREENATHON challenge: datasets, runs, exports (GBs)
 challenge/kaggle/_local/
 challenge/kaggle/__pycache__/
+
+# editor settings (machine-specific)
+.vscode/

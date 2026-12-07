@@ -394,9 +394,17 @@ Speed estimates use these figures:
   `powershell -ExecutionPolicy Bypass -File live_cards.ps1 -Beach jury`. The info line of every card says
   which beach is fair for it (the default beach stays the fair one for the earlier cards).
 
-## 10. Status and next tasks
+## 10. Status
+
+**The project is finished (December 2026, after GREENATHON 1.0).** The repository is kept as a showcase;
+nothing below is planned any more.
 
 **Done:**
+- The GREENATHON final model, the jury beach and card 7 in the simulator (section 11).
+- Real ESP32 DevKit V1 tests: the three prebuilt programs flashed and checked against the PC (25 / 25
+  identical), live showcase page `chip_showcase.ps1`.
+- The final model on an Android phone, in Chrome (`phone_showcase.ps1`).
+- The 3D presentation (`presentation.ps1`) and the realistic simulator scenery.
 - Two-step and laptop-helper builds in the firmware, verified in QEMU (section 5).
 - The testing tool (`test_bench.py`).
 - Estimates for cards above $20 (`runs/benchmark/upper_tiers.md`).
@@ -407,17 +415,15 @@ Speed estimates use these figures:
   model size gives little now. The `ultralytics` checkpoint stores a `git` entry with the local repo
   path, so strip it (and the `train_args` paths) before committing a newly trained `.pt`.
 
-**Next:**
-1. Real ESP32 DevKit / ESP32-CAM tests: flash the two-step and helper builds; compare with QEMU with
-   `chip_link_test.py --serial COMx`; recheck ESP-NN 1.6.
-2. WiFi link for the helper on the ESP32-CAM (today the close-ups travel over the serial link).
-3. New 3D simulation scenery: see [SIM_SCENERY_BRIEF.md](SIM_SCENERY_BRIEF.md) (rules, laptop budget,
-   checklist). `scripts/check_sim_link.py` checks the sim-helper link against `test_bench.py`.
-5. Retrain every model on the original split (jury request), keeping option IDs, protocol and asset
-   format, so the sim and the docs only need the new files and scores. Then rebuild
-   `data/sim_assets/test` from the original test pictures (300 of the 368 honest test pictures are in the
-   original training set).
-4. Showcase on new beach footage: `test_bench.py --input`.
+**Ideas left open** (for anyone who picks this up):
+1. WiFi link for the laptop helper on the ESP32-CAM (today the close-ups travel over the serial link).
+2. Longer training of the final model (9 epochs per run here, set by the competition's time limit), and the
+   nadir rotation augmentation, which slowed short runs but should help longer ones.
+3. A real Jetson measurement of the final model with `challenge/kaggle/board_bench.py` (the speeds quoted are
+   estimates from published benchmarks).
+4. Showcase on real beach footage: `test_bench.py --input`.
+
+The scenery rules the teammates followed are in [SIM_SCENERY_BRIEF.md](SIM_SCENERY_BRIEF.md).
 
 ## 11. GREENATHON final model (Coastal-FoundationSeg)
 

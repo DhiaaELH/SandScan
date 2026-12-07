@@ -48,7 +48,7 @@ const SLIDES := [
 	{"id": "ablation", "chapter": "P2 · P3 · The model", "light": "noon", "dur": 13.0, "title": "",
 		"line": "YOLO26 small, checked against a foundation-model teacher",
 		"box": [0.044, 0.475, 0.9], "cols": 2, "fs": 22.0, "points": [
-			["Baseline (P2).", "YOLO26 small segmentation: 11.4 M parameters, pre-trained on COCO, trained for 9 epochs with PyTorch and Ultralytics on Kaggle GPUs."],
+			["Baseline (P2).", "YOLO26 small segmentation: 11.4 M parameters, pre-trained on COCO, trained for 9 epochs with PyTorch and Ultralytics on our RTX 5060."],
 			["Foundation model (P3).", "SAM 2.1, from Meta, redrew all 16,362 training masks from their boxes. Our model then learned from these teacher masks."],
 			["What we learned.", "It finds the litter just as well (mAP50 91.6 vs 92.0), but SAM's outlines differ from the human ones the jury scores against: −9 points."],
 			["Our decision.", "We kept the baseline recipe, chosen on validation only. It also beats the older YOLO11 small by 1.4 points."]]},
@@ -88,7 +88,7 @@ const SLIDES := [
 			["Model.", "YOLO26 small: 75.3 % mask mAP50-95 on 1,440 never-seen photos."],
 			["Hardware.", "From an $8 chip to a Jetson, tested on a real ESP32 and on a phone."]]},
 ]
-const TECH := ["Python · PyTorch · Ultralytics YOLO26 · SAM 2.1 · Kaggle GPUs",
+const TECH := ["Python · PyTorch · Ultralytics YOLO26 · SAM 2.1 · NVIDIA RTX 5060",
 	"ONNX · TensorRT · NCNN · OpenVINO · TensorFlow Lite Micro (ESP32)",
 	"ONNX Runtime Web (phone) · Godot 4 (simulator and this presentation)"]
 
@@ -146,6 +146,7 @@ var locks: Array = []               # HUD lock-on widgets
 var snd_beach: AudioStreamPlayer
 var snd_drone: AudioStreamPlayer3D
 var auto := false
+var film := false                   # -- --film: clean frames for a video (see _draw_hud)
 var auto_dir := ""
 var auto_shots := 0
 var loading := true
@@ -173,6 +174,7 @@ var points_bottom := 0.0            # where the speaker points end (fraction of 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	auto = a.has("--auto")
+	film = a.has("--film")      # video recording: visuals and headlines only (no speaker points, counter, credits)
 	if a.has("--fullscreen"):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	if auto:
@@ -1783,7 +1785,7 @@ func _draw_hud() -> void:
 		else:
 			has_right = true
 	var pts_side := 0.0                     # stronger shade on the side where the speaker points sit
-	if s.has("points") and s.get("cols", 1) == 1:
+	if s.has("points") and s.get("cols", 1) == 1 and not film:
 		pts_side = -1.0 if float(s["box"][0]) < 0.5 else 1.0
 	if pts_side < 0.0:
 		_shade(Rect2(0, 0, sz.x * 0.6, sz.y), 0.72, 0.0, true)
@@ -1812,6 +1814,8 @@ func _draw_hud() -> void:
 	var k := _ease((st - 0.5) / 0.9)
 	var rise := (1.0 - k) * 14 * u
 	var chap := str(s["chapter"]).to_upper() if s.get("appendix", false) else "%02d   %s" % [slide + 1, str(s["chapter"]).to_upper()]
+	if film:
+		chap = ""
 	if s["title"] != "":
 		_text(serif, Vector2(x0 - 6 * u, base - 62 * u + rise), s["title"], 132 * u, Color(PAPER, k))
 		_text(serif_it, Vector2(x0, base + 6 * u + rise), s["line"], 34 * u, Color(PAPER, _ease((st - 1.1) / 0.9)))
@@ -1839,8 +1843,10 @@ func _draw_hud() -> void:
 		_draw_mission_panel(sz, u, bar)
 	if id == "test":
 		_draw_test_panel(sz, u)
-	if id == "sunset":
+	if id == "sunset" and not film:
 		_draw_credits(sz, u, bar)
+	if film:
+		return
 	_draw_points(sz, u)
 	var n_main := 0
 	for e in SLIDES:

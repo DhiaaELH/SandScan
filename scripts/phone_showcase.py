@@ -47,8 +47,15 @@ def get_engine():
         url = f"https://cdn.jsdelivr.net/npm/onnxruntime-web@{ORT_VERSION}/dist/{f}"
         print(f"downloading the browser AI engine: {f} ...", flush=True)
         tmp = ORT_DIR / (f + ".part")
-        with urllib.request.urlopen(url, timeout=120) as r, open(tmp, "wb") as o:
-            shutil.copyfileobj(r, o)
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r, open(tmp, "wb") as o:
+                shutil.copyfileobj(r, o)
+        except urllib.error.URLError as e:
+            # some PCs' Python cannot check this site's certificate ("unable to get issuer certificate");
+            # Windows' own curl.exe uses the Windows certificate store and works there
+            print(f"  Python download failed ({str(e)[:80]}), trying curl.exe ...", flush=True)
+            import subprocess
+            subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", str(tmp), url], check=True)
         tmp.replace(ORT_DIR / f)
 
 

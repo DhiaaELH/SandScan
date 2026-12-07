@@ -1,199 +1,248 @@
-# Beach litter AI on cheap drone cards
+<p align="center">
+  <img src="docs/media/hero.jpg" alt="SandScan: a drone over a Mediterranean beach at dawn" width="100%">
+</p>
 
-**Greenathon project.** A small drone flies 3–7 m above a beach. A cheap computer on board looks at the
-camera picture, finds the litter, and says what it is made of: cardboard, fabric, glass, metal, plastic,
-wood or other. The result is a litter map that tells clean-up teams where to go and what to bring.
+<h1 align="center">SandScan</h1>
 
-We built and tested this on four cards that each cost **under $20**, from a $5 microcontroller to a
-$15 mini-computer. We also built a laptop option that analyses the flight afterwards.
+<p align="center">
+  <b>A drone that maps beach litter, with the AI on board.</b><br>
+  It finds every piece, draws its outline and names its material, from an $8 chip to a Jetson.
+</p>
 
-> Developers and teammates: the technical guide is in **[docs/TECHNICAL.md](docs/TECHNICAL.md)**.
->
-> Working on the 3D simulation? Start with **[docs/SIM_SCENERY_BRIEF.md](docs/SIM_SCENERY_BRIEF.md)**.
+<p align="center">
+  <img alt="GREENATHON 1.0" src="https://img.shields.io/badge/GREENATHON-1.0-1f7a6d">
+  <img alt="YOLO26" src="https://img.shields.io/badge/model-YOLO26%20small--seg-0b7285">
+  <img alt="Mask mAP50-95" src="https://img.shields.io/badge/mask%20mAP50--95-75.3%25-2b8a3e">
+  <img alt="ESP32" src="https://img.shields.io/badge/runs%20on-ESP32%20%C2%B7%20Pi%20%C2%B7%20Jetson%20%C2%B7%20phone-495057">
+  <img alt="Godot" src="https://img.shields.io/badge/3D%20simulator-Godot%204-478cbf">
+</p>
 
-> **Status: retraining on the original split.** The jury asked for results on the dataset's original
-> train/test split. Every model is being retrained on it, and those results will replace the tables
-> below. The cards, options and simulation stay the same. The numbers below are from our stricter
-> "honest" split, which will only be mentioned briefly.
+<p align="center">
+  <a href="docs/media/sandscan_showcase.mp4"><b>▶&nbsp; Watch the 38-second showcase video</b></a>
+</p>
+
+<p align="center">
+  <img src="docs/media/live_cards.gif" alt="The live simulator: the drone climbs over the sea while the AI outlines litter" width="85%">
+</p>
 
 ---
 
-## What each card can do
+## At a glance
 
-All numbers come from **368 test pictures of beach spots the AI never saw during training** (see
-"Honest scores" below).
-- **Finds litter**: how well it spots each piece.
-- **Names material**: the piece is found *and* its material is correct.
-- **False alarms**: things flagged on clean sand, per 100 m².
-- Finds and Names are **F1 scores** (they reward finding the litter and punish wrong detections at the
-  same time). A detection counts when it lands on the piece, so they are more lenient than the strict
-  Ultralytics F1, which also needs the box to overlap the real one (see "Original split vs honest split").
+<table>
+<tr>
+<td align="center" width="25%"><h2>75.3 %</h2>mask mAP50-95 on <b>1,440</b> photos the model never saw</td>
+<td align="center" width="25%"><h2>82.6 %</h2>mIoU: how much our outlines overlap the real ones</td>
+<td align="center" width="25%"><h2>±0.1</h2>spread over 4 trainings: the result is not luck</td>
+<td align="center" width="25%"><h2>4 boards</h2>from an $8 ESP32 to a $250 Jetson, plus a phone</td>
+</tr>
+</table>
 
-### Each card working alone
+Plastic, glass and metal pile up on Mediterranean beaches, and today they are counted by hand. SandScan
+flies a drone over the beach; a small computer on board looks straight down, **outlines every piece of
+litter and names its material** (cardboard, fabric, glass, metal, plastic, wood, other). Clean-up teams get
+a map: where the litter is, how much there is, and what it is made of.
 
-| Card | Price | How it works | Finds litter | Names material | False alarms | Outlines | Time per picture* |
-|---|---|---|---|---|---|---|---|
-| **ESP32 DevKit V1** | $4–6 | two-step: tiny detector finds, tiny classifier names | 74.0 % | 55.3 % | 13 | no | ~0.8 s |
-| **ESP32-CAM** | $6–10 | same two-step as the DevKit | 74.0 % | 55.3 % | 13 | no | ~0.8 s |
-| **ESP32-S3 camera board** | $10–15 | two-step with a bigger detector | 72.7 % | 56.5 % | **9** | no | ~0.24 s |
-| **Raspberry Pi Zero 2 W** | $15 | YOLO nano | **83.8 %** | **75.2 %** | **8** | **yes** | ~0.2 s |
-| Laptop with graphics card (after the flight) | – | YOLO small | 85.8 % | 78.0 % | 4 | yes | 6 ms |
+Built for **GREENATHON 1.0** (ENSIT, Tunis, December 2026), challenge *Coastal-FoundationSeg*, on the
+national **TUN-MED-MAR-UAV-LITTER** dataset of real drone photos of Tunisian beaches.
 
-### The cheap cards with a laptop helper
+---
 
-The card finds the litter and sends only small close-ups (about 60 KB per picture) over WiFi. The
-laptop names each one with a large classifier, or throws it away if it is just sand.
+## Live in the 3D simulator
 
-| Card | Finds litter | Names material | False alarms |
-|---|---|---|---|
-| ESP32 DevKit / ESP32-CAM + laptop | 75.5 % | **66.8 %** | **10** |
-| ESP32-S3 + laptop | 76.2 % | 66.5 % | 12 |
+We built our own drone simulator to test every model the way it would really fly. The beach floor and the
+litter are **real drone photos the models never saw**; a virtual drone flies a mapping pattern, the AI answers
+at the real speed of each board, and the simulator scores it live, because it knows where every piece lies.
 
-### Above $20 (estimates, see [upper_tiers.md](runs/benchmark/upper_tiers.md))
+<p align="center">
+  <img src="docs/media/sim_ai_camera.jpg" alt="The AI camera: each piece of litter outlined and named" width="100%">
+</p>
 
-| Card | Price | Model | Finds litter | Names material | Time per picture |
+<table>
+<tr>
+<td width="50%"><img src="docs/media/sim_scenic.jpg" alt="Scenic view, the drone climbs over the beach"></td>
+<td width="50%"><img src="docs/media/sim_sea.jpg" alt="Scoring live over the sea"></td>
+</tr>
+<tr>
+<td><b>Same $15 board, two brains.</b> The Raspberry Pi Zero 2 W runs YOLO nano with outlines, or a large
+grid detector 18× faster per tile, so the drone can climb to 9 m and see 3× more beach in each picture.</td>
+<td><b>Scored live.</b> Every find is checked against the real beach: found, wrong material, false alarm,
+missed, on the mini-map and in the debug panel.</td>
+</tr>
+</table>
+
+<p align="center">
+  <img src="docs/media/eight_cards.gif" alt="Eight card models, one key each" width="85%"><br>
+  <sub><b>8 card models to test, one key each:</b> ESP32 DevKit V1, ESP32-CAM, ESP32-S3, Pi Zero 2 W, laptop GPU,
+  Jetson Orin Nano, a leakage test, and the final challenge model. Same beach, fresh score.</sub>
+</p>
+
+---
+
+## One drone, four brains
+
+<p align="center">
+  <img src="docs/media/boards.gif" alt="Four boards slot into the drone's payload pod" width="85%">
+</p>
+
+The board in the drone's pod runs the AI. We built a version for every budget, and scored them all on the
+same never-seen photos. For the chips we reproduce their exact 8-bit integer maths, so the scores are what
+the chip really computes.
+
+| Board | Price | What runs on it | Finds the litter | Names the material | Speed |
 |---|---|---|---|---|---|
-| Raspberry Pi 5 + AI HAT+ | ~$150 | the laptop's YOLO small | 85.8 % | 78.0 % | ~15–30 ms (estimate) |
-| NVIDIA Jetson Orin Nano Super | ~$250 | YOLO medium (trained on our data) | **86.9 %** | **78.3 %** | ~12–18 ms (estimate) |
+| **ESP32 DevKit V1** | ~$5 | two-step: a tiny detector finds, a tiny classifier names | 74.0 % | 55.3 % | **1.06 s per picture, measured on the real board** |
+| **ESP32-CAM** | $6–10 | the same two-step program | 74.0 % | 55.3 % | ~0.8 s (est.) |
+| **ESP32-S3 camera board** | $10–15 | two-step with a bigger detector | 72.7 % | 56.5 % | ~0.24 s (est.) |
+| **Raspberry Pi Zero 2 W** | $15 | YOLO26 nano, with outlines | **83.8 %** | **75.2 %** | ~0.2 s (est.) |
+| **NVIDIA Jetson Orin Nano Super** | ~$250 | **our final model**, YOLO26 small-seg | 75.3 % mask mAP50-95 | (jury metric, [below](#the-final-model)) | 55–80 FPS (est.) |
 
-The Jetson's YOLO medium also has the fewest false alarms (**2.6** per 100 m², laptop: 3.9). But it is
-only slightly better than YOLO small, so a bigger model alone no longer helps much: the limit is now
-the amount of training data.
+<sub>F1 scores on 368 never-seen beach spots of our first-round, leak-free split. The ESP32 DevKit gave exactly
+the same answers as the PC on 25 of 25 test pictures. Speeds marked (est.) come from published benchmarks.</sub>
 
-\* A picture covers about 1.4 m × 1.4 m of beach.
-- **Speeds:** estimates from the chip makers' published figures.
-- **Memory:** measured on emulated chips; every model fits its card.
-- **ESP32 scores:** computed with exactly the chip's own int8 maths. The two-step and helper programs
-  were run on the emulated chips and give the same answers as the PC.
-- **All options and settings:** every one of them can be tested with
-  [`scripts/test_bench.py`](docs/TESTING_OPTIONS.md).
+<p align="center">
+  <img src="docs/media/boards.jpg" alt="ESP32-CAM, ESP32-S3, Raspberry Pi Zero 2 W and Jetson Orin Nano in the pod" width="100%">
+</p>
 
 ---
 
-## How it works (simple version)
+## The final model
 
-1. **The picture is cut into squares** of about 1.4 m × 1.4 m of beach, the scale the AI was trained on.
-2. **On the ESP32 chips**, a tiny "grid" detector splits each square into a 12 × 12 grid. For every cell it
-   says "sand" or a material. Neighbouring litter cells become one detected object. It is small enough
-   to fit in **95 KB of memory**.
-3. **Two-step on the ESP32s:** for each spot found, a second tiny model looks at a close-up and names the
-   material, or says "just sand" and drops it. The two models take turns in the same 98 KB of memory.
-   With the **laptop helper**, the close-ups go to the laptop instead.
-4. **On the Pi Zero and the laptop**, a YOLO model draws the exact outline of each object and names it.
-5. Each card gets the biggest model it can run, because the cards have very different memory (from
-   116 KB to 512 MB).
-6. **The chip models are compressed to 8-bit numbers (int8)**, the format the chips compute in. All
-   chip scores above are measured on that compressed version, so they are what the chip really
-   produces.
+For the challenge, every team had to train a segmentation model from a fixed list, use a foundation model as
+a teacher, balance the data, and test on photos never used for training or tuning. We did all of it, by the book:
+**baseline → contribution → ablation → several runs → never-seen test → embedded.**
 
----
+<p align="center">
+  <img src="docs/media/deck_ablation.jpg" alt="Ablation table: baseline, SAM 2 teacher masks, rotations, YOLO11" width="100%">
+</p>
 
-## Honest scores (why our numbers look lower than the dataset paper)
-
-The dataset's pictures are cut from drone **videos**. In the official split, the test pictures were
-often taken a fraction of a second before or after a training picture, at the same spot. Five of them
-are exact copies. A model can score very high there just by remembering the training pictures.
-
-- **Our honest split:** we regrouped the pictures so that **whole filming spots** are either in training
-  or in testing, never both.
-- **Same model, both splits:** the same YOLO model, trained the same way, scores **82 %** on the
-  official split and **68 %** on ours (strict box score, mAP50). That 14-point gap is the memory effect.
-- **Why it matters:** the ~99 % reported for this dataset comes from the official split. Our numbers
-  show what you can expect on a **new beach**.
-
-### Original split vs honest split, in numbers
-
-The same YOLO11 nano, trained the same way, once on the **original split** (the dataset's own
-train/test, 179 test pictures) and once on our **honest split** (368 test pictures). Each is scored on
-its own split's test pictures.
-
-| Score | Original split | Honest split | Gap |
-|---|---|---|---|
-| Strict box score, mAP50 (Ultralytics) | 82.0 % | 68.2 % | −13.8 |
-| Strict F1 (Ultralytics: box must overlap the real one) | 78.6 % | 67.9 % | −10.7 |
-| Precision / recall (strict) | 84.3 / 73.7 % | 73.4 / 63.1 % | |
-| Finds litter (our F1, as in the card tables) | 86.1 % | 85.3 % | −0.8 |
-| Names material (our F1) | **81.7 %** | 75.6 % | **−6.1** |
-| False alarms per 100 m² | 3.2 | 3.9 | |
-
-Names material, per material (our F1):
-
-| | Cardboard | Fabrics | Glass | Metal | Other | Plastic | Wood |
-|---|---|---|---|---|---|---|---|
-| Original split | 88 | 63 | 98 | 86 | 51 | 88 | 81 |
-| Honest split | 59 | 49 | 96 | 59 | 40 | 85 | 79 |
-
-- **Finding litter is barely affected.** Naming the material is, most of all for rare materials:
-  cardboard and metal drop by about 29 points. The original-split model had seen almost the same pieces
-  during training, so it recognised them instead of learning what cardboard or metal looks like.
-- **Our best honest model, the Jetson's YOLO medium, reaches 72.1 % strict F1** (precision 75.2 %,
-  recall 69.2 %, mAP50 76.6 %). That is the number to compare with other teams' F1 scores. Check
-  which test pictures they used, because a score on the original split is inflated by this effect.
-- **Both versions can be flown in the 3D sim** (card 7, "Leakage test"). The sim beach is made from
-  the honest test pictures, and 300 of those 368 were in the original-split model's training
-  pictures. So it looks much better in the sim than it really is (finds 92.1 / names 89.6 on those
-  pictures), which shows the effect live.
-
----
-
-## What we learned
-
-- **Training on this data matters a lot.** A large ready-made model that can search for anything you
-  type ("plastic bottle", "metal can"…), but was never trained on our beaches, scores only **53 %**
-  finding and **31 %** naming. That is worse than our $5 chip.
-- **Extra public datasets did not help.** We tried TACO (phone photos of street litter) and BeachLitter
-  (photos taken standing on a beach). Both made things worse: more false alarms, or confusion between
-  materials. Drone beach litter needs drone beach data.
-- **Splitting the work helps small chips most.** Letting one model find and another name raised the
-  DevKit's material score from 40.6 % to 55.3 %, and to 66.8 % with the laptop's help. False alarms fell
-  from 29 to 10 per 100 m².
-- **We found a bug in the chip maker's math library.** Version 1.6.0 of Espressif's ESP-NN (Nov 2026)
-  gave wrong results on both ESP32 and ESP32-S3 in our tests. We use version 1.5, checked layer by
-  layer against plain reference math.
-- **The hardest materials** are "Other", wood and fabric. Wet fabric looks like plastic film, even to
-  people.
-
----
-
-## What's next
-
-- [x] Two-step design built into the ESP32 program and checked on the emulated chips
-- [x] "Card + laptop helper" built: the chip finds, then sends positions or close-ups to the laptop
-- [x] One testing tool to compare every card, design and setting on pictures or videos
-- [x] A "best quality" option above $20: Jetson Orin Nano (~$250) with a YOLO medium model
-- [x] An estimate for Raspberry Pi 5 + AI accelerator (~$150)
-- [ ] Send the helper's close-ups over WiFi (today: over the serial cable)
-- [ ] Test on a real ESP32 DevKit
-- [ ] A new 3D beach scene for the drone simulation (the current one is a working prototype)
-- [ ] Showcase on new beach footage
-
-The full list of testable options per card is in [docs/TESTING_OPTIONS.md](docs/TESTING_OPTIONS.md).
-
----
-
-## What's in this repository
-
-| Folder | Contents |
+| | Test, official COCO scorer |
 |---|---|
-| `scripts/` | All programs: data preparation, training, chip conversion, testing |
-| `scripts/recipes/` | The exact training sequences we ran |
-| `runs/` | Final trained models (PyTorch + chip versions) and all result tables |
-| `firmware/litter_fomo/` | The ESP32 program (ESP-IDF + TensorFlow Lite Micro) |
-| `sim/beach_sim/` | 3D drone simulation prototype (Godot 4.7) |
-| `docs/` | Technical guide, the catalogue of test options, and the brief for the new 3D scenery |
+| **YOLO26 small-seg, 4 runs** | mask mAP50-95 **75.3 ± 0.1** · mask mAP50 **92.0** · mIoU **82.6** · mask F1 **89.3** |
+| Photos with no copy in training (587 of 1,440) | **74.6**: the same score, so it did not memorise |
+| + SAM 2.1 teacher masks | 66.5 (mAP50 91.6: it finds litter just as well) |
+| YOLO11 small-seg, same recipe | 73.9 |
+| After INT8 / FP16 compression | **no accuracy lost** (77.2 / 77.0 vs 76.6) |
+| Size | 11.4 M parameters · 37.3 GFLOPs at 640 × 640 |
 
-The dataset is **not** included, because its licence does not allow redistribution. Download it
-yourself; see [docs/TECHNICAL.md](docs/TECHNICAL.md).
+**The honest finding.** SAM 2.1 (Meta's foundation model) re-drew all 16,362 training outlines. The model trained
+on them finds and names the litter just as well, but it learns SAM's way of drawing outlines rather than the
+annotators', and the jury scores against the human outlines up to 95 % overlap. We measured that
+*label-style shift*, reported it, and kept the human-outline recipe, chosen on validation only.
 
-**Run the tests on any Windows PC in ~20 minutes (no graphics card needed):** download the dataset,
-extract it into this folder, then run `scripts\setup_laptop.ps1`. Details in
-[docs/TECHNICAL.md](docs/TECHNICAL.md) (section 2).
+<table>
+<tr>
+<td width="50%"><img src="docs/media/deck_test.jpg" alt="1,440 never-seen test photos"></td>
+<td width="50%"><img src="challenge/results/class_balance.png" alt="Objects per class before and after balancing"></td>
+</tr>
+<tr>
+<td align="center"><sub>Scored like the jury: 1,440 never-seen photos, official COCO answer key.</sub></td>
+<td align="center"><sub>Balancing: rare materials repeated in training (plastic to wood 9.5 → 6.2).</sub></td>
+</tr>
+</table>
 
-## Dataset and credit
+---
 
-We use **TUN-MED-MAR-UAV-LITTER** (*Tunisian Mediterranean Coastal Marine Litter Dataset: Drone-Based
-Real-World Images for Detection, Classification and Segmentation*). It was made by the RIFTSI
-Laboratory (ENSIT, University of Tunis) with INSTM: H. Seddik, M. Harrazi, R. S. Chaouachi, R. Ouerghie,
-N. Zaaboub, A. Aouadi (2026). Zenodo, doi:10.5281/zenodo.21965497.
+## On a phone and on a real chip
 
-Its licence allows non-commercial academic research only. Please cite the authors.
+<table>
+<tr>
+<td width="42%"><img src="docs/media/phone_page.jpg" alt="The final model running in a phone browser"></td>
+<td>
+<p><b>On a phone.</b> The final model runs <b>inside Chrome on an Android phone</b>, with ONNX Runtime Web: the phone
+itself does the work (its graphics chip through WebGPU, or its processor), the laptop only serves the page and the test
+photos (<code>phone_showcase.ps1</code>). Same answers as the PC model: same pieces, classes and scores.</p>
+<p><b>On a real $5 chip.</b> A live page sends test photos to a real <b>ESP32 DevKit V1</b> over USB and draws what the
+chip answers: right material, wrong material, false alarm, missed (<code>chip_showcase.ps1</code>). It can also flash
+any of our three chip programs onto the board.</p>
+<p><b>In a 3D pitch.</b> Our presentation is itself a 3D scene on the simulator's beach, with flights replayed from
+our real models (<code>presentation.ps1</code>).</p>
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/deck_price.jpg" alt="Accuracy for the price, per board"></td>
+<td width="50%"><img src="docs/media/deck_bench_cost.jpg" alt="Speed, memory and energy per board"></td>
+</tr>
+</table>
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph Training["Training (desktop GPU)"]
+        D[9,539 drone photos<br/>7 materials] --> B[Class balancing<br/>repeat-factor sampling]
+        B --> Y[YOLO26 small-seg<br/>baseline]
+        S[SAM 2.1 teacher masks] -. ablation .-> Y
+        Y --> E[Export: ONNX · NCNN FP16<br/>OpenVINO INT8 · TensorRT]
+        B --> T[Tiny grid detectors + classifiers<br/>distilled from big teachers]
+        T --> Q[8-bit TFLite Micro<br/>for the ESP32]
+    end
+    subgraph Flight["On the drone"]
+        C[Downward camera] --> P[Picture cut into<br/>1.4 m tiles]
+        P --> M{Board in the pod}
+        M -->|ESP32| G[Grid detector +<br/>close-up namer]
+        M -->|Pi Zero / Jetson / phone| O[YOLO outlines<br/>+ material]
+        G --> L[Litter map]
+        O --> L
+    end
+    E --> M
+    Q --> M
+```
+
+---
+
+## Run it yourself
+
+Windows, Python via [uv](https://docs.astral.sh/uv/), [Godot 4](https://godotengine.org/) for the 3D parts.
+Extract the TUN-MED-MAR-UAV-LITTER dataset into the repository folder first.
+
+```powershell
+# environment, data and simulator beaches (once)
+powershell -ExecutionPolicy Bypass -File scripts\setup_laptop.ps1
+# the live simulator: keys 1-8 pick a board, C scenic view, P autopilot, Tab big AI view
+powershell -ExecutionPolicy Bypass -File live_cards.ps1
+# the final model on a beach made only of photos it never saw
+powershell -ExecutionPolicy Bypass -File live_cards.ps1 -Beach jury
+# the 3D pitch
+powershell -ExecutionPolicy Bypass -File presentation.ps1
+# the final model on your phone, over WiFi
+powershell -ExecutionPolicy Bypass -File phone_showcase.ps1
+# a real ESP32 DevKit V1 over USB
+powershell -ExecutionPolicy Bypass -File chip_showcase.ps1
+```
+
+| Folder | What is inside |
+|---|---|
+| [`challenge/`](challenge) | the GREENATHON training pipeline, results ([`RESULTS.md`](challenge/results/RESULTS.md)) and exported final model |
+| [`scripts/`](scripts) | training, testing (`test_bench.py`), the simulator's AI helper, the showcase pages |
+| [`firmware/`](firmware) | the ESP32 program (TensorFlow Lite Micro + ESP-NN) and ready-to-flash builds |
+| [`sim/beach_sim/`](sim/beach_sim) | the Godot simulator and the 3D presentation (`mission/`) |
+| [`runs/`](runs) | the trained models used by the boards and the simulator, with their scores |
+| [`docs/`](docs) | [technical guide](docs/TECHNICAL.md), [testing options](docs/TESTING_OPTIONS.md), the [challenge rules](docs/challenge) |
+
+**Built with** Python · PyTorch · Ultralytics YOLO26 / YOLO11 · SAM 2.1 · timm · pycocotools · OpenCV ·
+ONNX · NCNN · OpenVINO · TensorRT · TensorFlow Lite Micro · ESP-IDF · QEMU · ONNX Runtime Web · Godot 4.
+
+---
+
+## Honest notes
+
+- Each challenge model trained for 9 epochs, set by the competition's time limit; the same for every model, so
+  the comparisons are fair, but longer training would likely score higher.
+- Jetson and most board speeds are estimates from published benchmarks; the ESP32 DevKit timings are measured.
+- The simulator is harder than the test set (litter cut-outs pasted on a composed beach), so its live scores
+  are lower than the test scores.
+
+## Credits
+
+Dataset: **TUN-MED-MAR-UAV-LITTER** (Roboflow, CC BY 4.0). Teacher: **SAM 2.1** (Meta, Apache-2.0). Models:
+**Ultralytics YOLO26 / YOLO11** (AGPL-3.0). 3D models: "DJI Inspire 3" by polyman, "ESP32-CAM dummy" by
+YouniqueIdeaStudio, "Raspberry Pi Zero W v1.1" by Vacui (Sketchfab, CC-BY-4.0); ESP32-S3-WROOM-1 by Espressif
+(CC-BY-SA-4.0). Sky, sand, rocks and driftwood: Poly Haven (CC0). Type: Instrument Serif and Instrument Sans (OFL).
+
+<p align="center"><sub>SandScan · GREENATHON 1.0 · Coastal-FoundationSeg</sub></p>

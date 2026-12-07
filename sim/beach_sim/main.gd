@@ -105,6 +105,11 @@ var demo := false
 var demo_t := 0.0
 var demo_len := 90.0
 var demo_shot := 0
+var film_big_at := -1.0          # -- --bigview-at T: big AI view from T seconds into the demo (video recording)
+var film_script := ""            # -- --film-script pizero: a scripted flight for a video (see _film_step)
+var film_t := -1.0
+var film_done := {}
+var film_alt := 5.0              # autopilot altitude (the film script flies the large grid detector higher)
 
 
 func _ready() -> void:
@@ -132,6 +137,14 @@ func _ready() -> void:
 		brain_port = int(a[a.find("--port") + 1])
 	tcp.connect_to_host("127.0.0.1", brain_port)
 	demo = a.has("--demo")
+	if a.has("--film"):           # video recording: no keyboard help, no debug panel (its FPS and timings
+		help_label.visible = false  # would show the slow frame-by-frame recording, not the real speed)
+		dbg.visible = false
+	if a.has("--film-script"):
+		film_script = a[a.find("--film-script") + 1]
+		help_label.visible = false
+	if a.has("--bigview-at"):     # demo: switch to the big AI view after this many seconds
+		film_big_at = float(a[a.find("--bigview-at") + 1])
 	if a.has("--seconds"):
 		demo_len = float(a[a.find("--seconds") + 1])
 	if a.has("--brain"):
@@ -401,6 +414,8 @@ func _build_drone() -> void:
 func _process(delta: float) -> void:
 	if demo:
 		_demo_step(delta)
+	if film_script != "":
+		_film_step(delta)
 	_fly(delta)
 	# AI camera follows the drone (its own viewport, so set the global transform directly)
 	# (turn with the drone, then tilt 90 degrees down; no wobble: a gimbal keeps it level)
@@ -553,7 +568,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _start_autopilot() -> void:
 	# "lawn-mower" survey at 5 m: parallel lanes that overlap a little, like a real mapping flight
-	var alt := 5.0
+	var alt := film_alt
 	var footprint := 2.0 * alt * tan(deg_to_rad(CAM_FOV / 2.0))
 	var lane := footprint * 0.85
 	waypoints.clear()
@@ -1520,8 +1535,52 @@ func _draw_debug() -> void:
 	dbg_h = y + 6.0
 
 
+func _film_once(key: String, at: float) -> bool:
+	if film_t >= at and not film_done.has(key):
+		film_done[key] = true
+		return true
+	return false
+
+
+func _brain_named(n: String) -> int:
+	for i in brains.size():
+		if str(brains[i]["name"]) == n:
+			return i
+	return -1
+
+
+func _film_step(delta: float) -> void:
+	# "pizero": the Pi Zero 2 W card in the scenic view (sea, mountains): option 1 (YOLO nano, outlines) at 5 m,
+	# then option 2 (large grid detector, ~12 ms per tile) flying higher, then every card of the panel in turn
+	if brains.is_empty() or not connected:
+		return
+	film_t = maxf(film_t, 0.0) + delta
+	if _film_once("start", 0.3):
+		cam_mode = 1
+		_select(_brain_named("P1"))
+		ap_speed = 2.5
+		film_alt = 5.0
+		_start_autopilot()
+	if _film_once("grid", 13.0):
+		_select(_brain_named("P2"))
+		ap_speed = 3.5
+		film_alt = 9.0
+		_start_autopilot()
+	for k in card_ids.size():
+		if _film_once("card%d" % k, 27.0 + k * 0.7):
+			var c: String = card_ids[k]
+			_select(card_choice.get(c, _options_of(c)[0]))
+	if _film_once("back", 27.0 + card_ids.size() * 0.7 + 0.4):
+		_select(_brain_named("P2"))
+	if _film_once("end", 36.0):
+		get_tree().quit()
+
+
 func _demo_step(delta: float) -> void:
 	demo_t += delta
+	if film_big_at >= 0.0 and demo_t >= film_big_at and not big_view:
+		big_view = true
+		_layout_hud()
 	if demo_t > 3.0 and not autopilot and wp_i == 0:
 		ap_speed = 2.0
 		_start_autopilot()

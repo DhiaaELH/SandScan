@@ -1,5 +1,5 @@
 # Records the simulator stills for the presentation (needs the user's desktop session and the brain server).
-$root = "C:\Users\user\OneDrive\Desktop\Claude\Greenathon\SandScan"
+$root = (Resolve-Path "$PSScriptRoot\..\..\..\..").Path   # the repository folder (this file is in sim\beach_sim\mission\tools)
 $sim = "$root\sim\beach_sim"
 $log = "$sim\mission\simcap_log"
 New-Item -ItemType Directory -Force $log | Out-Null
